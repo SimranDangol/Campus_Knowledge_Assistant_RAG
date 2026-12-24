@@ -30,6 +30,7 @@ dependencies = [
     "python-jose[cryptography]>=3.5.0",
     "python-multipart>=0.0.32",
     "sentence-transformers>=6.1.0",
+    "slowapi>=0.1.9",
     "tiktoken>=0.14.0",
     "uvicorn>=0.54.0",
 ]
