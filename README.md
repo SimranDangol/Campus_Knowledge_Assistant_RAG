@@ -240,6 +240,15 @@ docker run -p 8080:7860 --env-file .env campus-rag
 
 The container binds `${PORT}` when set and runs as a non-root user. Set env vars `DATABASE_URL`, `GROQ_API_KEY`, `JWT_SECRET`, `ENVIRONMENT=production`, and `CORS_ORIGINS` including your frontend origin.
 
+#### Resource-constrained hosts (e.g. Render free tier, 512MB RAM)
+
+Query-time models run through **ONNX Runtime via FastEmbed** — no PyTorch — keeping the footprint around ~400MB:
+
+- Embeddings: `BAAI/bge-small-en-v1.5` (ONNX, ~90MB)
+- Reranker: env-configurable via `RERANKER_MODEL`. The full `BAAI/bge-reranker-base` ONNX (~1.1GB) exceeds 512MB instances — the live demo overrides it with the smaller `Xenova/ms-marco-MiniLM-L-6-v2` (~90MB). `RERANKER_ENABLED=false` disables reranking entirely if needed.
+- Document embeddings are produced once at ingest time (dev-only `sentence-transformers`/`langchain-huggingface` deps, excluded from the production image via `uv sync --no-dev`), so the container never loads torch.
+- Expect a cold start of ~30-60s on free tiers (instance spin-up + first-request model load); subsequent queries are warm.
+
 ### Frontend (Vercel)
 
 ```bash
