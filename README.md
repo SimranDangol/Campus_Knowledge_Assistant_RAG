@@ -217,7 +217,7 @@ uv run python src/evaluate.py
 | table (fee-structure lookups) | 3/8 | 37.5% |
 | **Overall** | **43/50** | **86%** |
 
-The weak category is structured-table retrieval — fee questions require exact numeric extraction from table chunks, where hybrid search sometimes surfaces the wrong row. Known limitation; mitigations include table-aware chunk headers and a table-specific retrieval boost.
+The weak category is structured-table retrieval — diagnosed as a chunking problem: Docling splits fee tables into row fragments that lose their header context, so hybrid search surfaces the wrong row for exact numeric lookups. Known limitation; mitigations include table-aware chunk headers (repeating column names per chunk) and a table-specific retrieval boost.
 
 With Ragas LLM-judge metrics (faithfulness, answer relevance, context precision/recall):
 ```bash
