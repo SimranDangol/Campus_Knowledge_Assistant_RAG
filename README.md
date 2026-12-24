@@ -1,12 +1,14 @@
 # Campus Knowledge Assistant
 
-A production-grade Retrieval-Augmented Generation (RAG) service designed for querying university policies, course catalogs, and administrative handbooks. It features database-level Role-Based Access Control (RBAC), hybrid search (PGVector + PostgreSQL full-text search) with cross-encoder reranking, policy versioning, and an interactive UI.
+[![CI](https://github.com/SimranDangol/Campus_Knowledge_Assistant_RAG/actions/workflows/ci.yml/badge.svg)](https://github.com/SimranDangol/Campus_Knowledge_Assistant_RAG/actions/workflows/ci.yml)
+
+A production-grade Retrieval-Augmented Generation (RAG) service designed for querying university policies, course catalogs, and administrative handbooks. It features database-level Role-Based Access Control (RBAC), hybrid search (PGVector + PostgreSQL full-text search) with cross-encoder reranking, policy versioning, rate limiting, structured request logging, and an interactive UI.
 
 ## Overview
 
 University policy documents require strict access control and deterministic citation backing. Students should not be able to retrieve confidential faculty grading guides or disciplinary committee records, and queries must always resolve to the most recent policy version without discarding historical audit trails.
 
-This system addresses these requirements by enforcing permission and version filters directly inside the PostgreSQL query engine, ensuring restricted chunks never leave the database.
+This system addresses these requirements by enforcing permission and version filters directly inside the PostgreSQL query engine, ensuring restricted chunks never leave the database. User credentials live in a Postgres `app_users` table managed through a CLI — no credentials are hardcoded anywhere in the codebase.
 
 ## System Architecture
 
@@ -31,7 +33,7 @@ This system addresses these requirements by enforcing permission and version fil
                                 Runtime Query
 ═══════════════════════════════════════╪═══════════════════════════════════════
                                        │
-    [Client / Web UI] ──► [JWT Auth: role & permissions]
+    [Client / Web UI] ──► [Rate Limiter] ──► [JWT Auth → app_users table]
                                        │
                       ┌────────────────┴────────────────┐
                       ▼                                 ▼
@@ -59,31 +61,78 @@ This system addresses these requirements by enforcing permission and version fil
 ## Core Features
 
 - **Hybrid Retrieval with Cross-Encoder Reranking**: Combines dense vector similarity (`BAAI/bge-small-en-v1.5`) via `pgvector` with keyword search (`websearch_to_tsquery` over a GIN index). Results are merged via Reciprocal Rank Fusion (RRF) and scored through a `bge-reranker-base` cross-encoder.
-- **Database-Level RBAC**: Permission filtering (`access_level <= user_level`) is applied in SQL `WHERE` clauses for both dense and keyword retrieval. Unauthorized text never enters application memory or LLM context windows.
+- **Database-Level RBAC**: Permission filtering (`access_level <= user_level`) is applied in SQL `WHERE` clauses for both dense and keyword retrieval. Unauthorized text never enters application memory or LLM context windows. Roles are re-read from the `app_users` table on every request — the JWT only carries the username.
 - **Temporal Policy Versioning**: Superseded documents are preserved for auditability with `is_current = false`. Ingestion automatically identifies and flags older versions within the same document family.
 - **Refusal Short-Circuit**: If retrieval yields 0 authorized chunks, the pipeline returns a structured refusal immediately without invoking the LLM, reducing latency and avoiding hallucinations.
-- **LangGraph State Machine**: Supports conditional query execution via an agentic state graph (`retrieve` -> `grade/route` -> `generate` / `refuse`) through `/ask/graph` or the UI toggle.
+- **LangGraph State Machine**: Conditional query execution via an agentic state graph (`retrieve` → `grade/route` → `generate` / `refuse`) through `/ask/graph` or the UI toggle.
+- **Production API Hardening**: Per-IP rate limiting on `/token` and `/ask` (slowapi), bcrypt password hashing, request-ID tracing on every response (`X-Request-ID`), structured access logs, a `/health` probe with database connectivity check, prompt-injection guard in the system prompt, and a non-root container user.
 - **Observability**: Optional distributed tracing via Langfuse callbacks.
 
-## Demo Users (RBAC)
+## Design Decisions
 
-The built-in web interface provides three test profiles:
+**Why enforce RBAC inside SQL instead of filtering in application code?**
+The obvious approach — retrieve everything, then drop unauthorized chunks in Python — leaks restricted text into application memory and, worse, into the LLM context window if a bug skips the filter. Pushing `access_level <= role_level AND is_current` into the `WHERE` clause of *both* retrievers means unauthorized content never leaves Postgres. The database is the security boundary, not the application.
 
-| Username | Password | Role | Access Level | Permitted Scope |
-|---|---|---|---|---|
-| `alice` | `studentpass` | student | 1 | Public student handbook, 2025 attendance policy, exam regulations, fee structure |
-| `bob` | `profpass` | professor | 2 | Level 1 docs + confidential faculty grading guidelines |
-| `carol` | `adminpass` | admin | 3 | All documents including disciplinary committee records |
+**Why hybrid retrieval + RRF + cross-encoder reranking?**
+Dense embeddings understand semantics but miss exact identifiers ("Form F-12", "CS-301"); keyword FTS nails exact tokens but misses paraphrases. Reciprocal Rank Fusion merges both rankings without tuning score scales, and the cross-encoder reranker then re-scores the fused candidate set against the actual query — recovering precision that embedding similarity alone loses. The cost is latency (~100-300ms on CPU), which is why reranking is env-toggleable.
+
+**Why a refusal short-circuit instead of always calling the LLM?**
+When zero authorized chunks are retrieved, the correct answer is "I don't have that information" — deterministically. Skipping the LLM eliminates hallucination risk on out-of-scope queries *and* avoids paying inference cost for refusals. The LangGraph pipeline makes this explicit as a routing decision rather than an implicit `if`.
+
+**Why re-read the user role from the database on every request?**
+Embedding the role in the JWT is faster but stale — a demoted professor keeps professor access until token expiry, and role changes require re-issuing tokens. Looking up `app_users` per request costs one indexed SELECT and makes the DB the single source of truth. The JWT only proves *who* you are, never *what you may access*.
+
+**Why LangGraph when a chain works?**
+The chain (`retrieve → generate`) is the production path. LangGraph makes the retrieve → grade → route → answer/refuse flow explicit, inspectable, and extensible (e.g., adding a query-rewrite or self-correction node later doesn't restructure the pipeline). It's opt-in per request so latency-sensitive callers can use the chain.
+
+## Engineering Challenges
+
+- **Docling page provenance**: table-aware chunks can span pages, and citations must point at a real page. The ingester validates that every chunk carries `page_no` provenance and fails loudly rather than storing uncitable content.
+- **Policy versioning without losing audit trails**: superseded documents can't just be deleted (audit requirement) but must never be retrieved (correctness). Solved with `is_current` metadata enforced in SQL — old versions stay queryable for audits but invisible to retrieval.
+- **Unauthenticated cost abuse**: `/ask` invokes a paid LLM. Per-IP rate limits on both `/token` (brute-force) and `/ask` (cost abuse) are enforced before any expensive work runs.
+- **Secrets in a portfolio repo**: no credentials are hardcoded — users live in Postgres, secrets come from env vars, `.env` is gitignored, and `ENVIRONMENT=production` refuses to boot without a real `JWT_SECRET`.
+- **Container hardening**: the image runs as a non-root user, uses `--frozen` lockfile installs for reproducible builds, and binds `${PORT}` for platform portability.
+- **Windows dev environment quirks**: HF cache symlink warnings and console encoding are handled explicitly so ingestion works cross-platform.
+
+## RBAC Roles
+
+| Role | Access Level | Permitted Scope |
+|---|---|---|
+| `student` | 1 | Public student handbook, attendance policy, exam regulations, fee structure |
+| `professor` | 2 | Level 1 docs + confidential faculty grading guidelines |
+| `admin` | 3 | All documents including disciplinary committee records |
+
+## User Management
+
+Credentials are stored in the Postgres `app_users` table — nothing is hardcoded. Users can be managed two ways:
+
+**Admin UI** — sign in as an admin and the web UI shows a User Management panel: create users, change roles, disable/enable accounts, and reset passwords. Backed by admin-only endpoints (`GET/POST /admin/users`, `PATCH /admin/users/{username}`) that return 403 for non-admin roles.
+
+**CLI** — initialize the table and manage users from the terminal:
+
+```bash
+# One-time: create the table
+uv run python -m src.seed_users init
+
+# Create a user (prompts for password twice, stores a bcrypt hash)
+uv run python -m src.seed_users create --username alice --role student
+uv run python -m src.seed_users create --username bob --role professor
+uv run python -m src.seed_users create --username carol --role admin
+
+# List users
+uv run python -m src.seed_users list
+```
+
+Re-running `create` for an existing username resets the password and role.
 
 ## Local Development
 
 ### Prerequisites
 - Python 3.11+
 - [uv](https://docs.astral.sh/uv/) package manager
-- Docker (for local PostgreSQL + pgvector) or a hosted Postgres instance (e.g., Supabase)
+- Docker (for local PostgreSQL + pgvector) or a hosted Postgres instance (e.g., Supabase, Neon)
 
 ### 1. Installation
-Clone the repository and install dependencies:
 ```bash
 git clone https://github.com/SimranDangol/Campus_Knowledge_Assistant_RAG.git
 cd Campus_Knowledge_Assistant_RAG
@@ -91,66 +140,103 @@ uv sync --extra observability
 ```
 
 ### 2. Configure Environment (`.env`)
-Create a `.env` file in the project root:
+Create a `.env` file in the project root (see `.env.example` for all options):
 ```env
 GROQ_API_KEY="your-groq-api-key"
 DATABASE_URL="postgresql://postgres:password@localhost:5432/postgres"
 JWT_SECRET="development-secret-key"
 ```
 
-Optional settings:
-- `ENVIRONMENT`: Set to `production` to enforce a strict `JWT_SECRET`.
-- `RERANKER_ENABLED`: Set to `false` to disable the cross-encoder stage.
-- `RERANKER_MODEL`: Custom Hugging Face model identifier (default: `BAAI/bge-reranker-base`).
-- `LANGFUSE_PUBLIC_KEY`, `LANGFUSE_SECRET_KEY`, `LANGFUSE_BASE_URL`: Tracing configuration.
+Key variables:
+
+| Variable | Required | Default | Purpose |
+|---|---|---|---|
+| `DATABASE_URL` | yes | — | Postgres + pgvector connection string |
+| `GROQ_API_KEY` | yes | — | LLM provider key |
+| `JWT_SECRET` | prod | dev fallback | JWT signing secret (mandatory when `ENVIRONMENT=production`) |
+| `ENVIRONMENT` | no | `development` | Set `production` to enforce strict secret checks |
+| `CORS_ORIGINS` | no | localhost:8080 | Comma-separated allowed origins |
+| `RATE_LIMIT_LOGIN` | no | `5/minute` | Login attempts per IP |
+| `RATE_LIMIT_ASK` | no | `30/minute` | Queries per IP |
+| `RERANKER_ENABLED` | no | `true` | Cross-encoder reranking stage |
+| `LANGFUSE_*` | no | — | Distributed tracing keys |
 
 ### 3. Database Setup (Docker)
-If running Postgres locally:
 ```bash
 docker run -d --name pgvector -e POSTGRES_PASSWORD=password -p 5432:5432 pgvector/pgvector:pg16
 ```
 
-### 4. Document Ingestion
-Parse and ingest the registered policy PDFs:
+### 4. Document Ingestion & User Setup
 ```bash
+# Parse and ingest the registered policy PDFs
 uv run python src/ingest.py
+
+# Create the users table and at least one user
+uv run python -m src.seed_users init
+uv run python -m src.seed_users create --username alice --role student
 ```
-*(To regenerate the synthetic PDF documents from source, run `uv run python src/generate_pdfs.py` beforehand).*
+*(To regenerate the synthetic PDF documents from source, run `uv run python src/generate_pdfs.py` beforehand.)*
 
 ### 5. Running the Application
-Start the FastAPI server:
 ```bash
-uv run uvicorn src.main:app --host 127.0.0.1 --port 8080 --reload
+uv run uvicorn src.main:app --host 127.0.0.1 --port 8080
 ```
 
 - Web UI: http://127.0.0.1:8080/app
 - Interactive API Docs: http://127.0.0.1:8080/docs
+- Health check: http://127.0.0.1:8080/health
 
 ## Testing & Evaluation
 
 ### Automated Tests
-Run the deterministic test suite (tests RBAC filters, versioning, API endpoints, and graph routing without requiring external LLM calls):
+Deterministic suite covering RBAC filters, versioning, API auth, rate limiting, and graph routing (no external LLM or database required):
 ```bash
 uv run pytest -v
 ```
 
 ### 50-Question Benchmark
-Evaluate retrieval precision, document citations, and refusal correctness across 50 categorized test queries:
+Evaluate retrieval precision, citations, and refusal correctness:
 ```bash
 uv run python src/evaluate.py
 ```
 
-To run with Ragas LLM-judge metrics (faithfulness, answer relevance, context precision/recall):
+**Latest benchmark results** (Groq `qwen/qwen3.8-27b`, CPU reranker, Supabase Postgres):
+
+| Category | Passed / Total | Accuracy |
+|---|---|---|
+| exact_match (codes like F-12, CS-301) | 8/8 | 100% |
+| restricted (RBAC refusals) | 10/10 | 100% |
+| not_covered (out-of-domain refusals) | 8/8 | 100% |
+| normal policy questions | 7/8 | 87.5% |
+| outdated_vs_new (versioning) | 7/8 | 87.5% |
+| table (fee-structure lookups) | 3/8 | 37.5% |
+| **Overall** | **43/50** | **86%** |
+
+The weak category is structured-table retrieval — fee questions require exact numeric extraction from table chunks, where hybrid search sometimes surfaces the wrong row. Known limitation; mitigations include table-aware chunk headers and a table-specific retrieval boost.
+
+With Ragas LLM-judge metrics (faithfulness, answer relevance, context precision/recall):
 ```bash
 uv run --extra evaluation python src/evaluate.py --ragas
 ```
 
-## Docker Deployment
+## Deployment
 
-Build and run the container locally:
+The service ships as a single container. Any platform that runs Docker images works — Render, Railway, Fly.io, Google Cloud Run, or Hugging Face Spaces.
+
 ```bash
 docker build -t campus-rag .
 docker run -p 8080:7860 --env-file .env campus-rag
 ```
 
-The container defaults to port `7860` for direct compatibility with Hugging Face Spaces (Docker SDK), while dynamically binding to `${PORT}` when deployed on platforms like Render or Cloud Run.
+The container binds `${PORT}` when set (default `7860`, matching Hugging Face Spaces) and runs as a non-root user.
+
+Before going live:
+1. Provision Postgres with `pgvector` (managed providers like Neon, Supabase, or RDS all support it).
+2. Set all required env vars — `ENVIRONMENT=production` refuses to boot without `JWT_SECRET`.
+3. Run ingestion and user seeding against the production database:
+   ```bash
+   DATABASE_URL=<prod-url> uv run python src/ingest.py
+   DATABASE_URL=<prod-url> uv run python -m src.seed_users init
+   DATABASE_URL=<prod-url> uv run python -m src.seed_users create --username <name> --role <role>
+   ```
+4. Point `CORS_ORIGINS` at your frontend origin and tighten `RATE_LIMIT_*` if needed.
