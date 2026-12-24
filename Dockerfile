@@ -23,4 +23,4 @@ COPY docs ./docs
 
 EXPOSE 7860
 
-CMD ["sh", "-c", "uv run uvicorn src.main:app --host 0.0.0.0 --port ${PORT:-7860}"]
+CMD ["sh", "-c", "uv run --no-sync uvicorn src.main:app --host 0.0.0.0 --port ${PORT:-7860}"]
