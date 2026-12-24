@@ -179,10 +179,15 @@ uv run python -m src.seed_users create --username alice --role student
 
 ### 5. Running the Application
 ```bash
+# Terminal 1 — FastAPI backend (also serves a minimal built-in UI at /app)
 uv run uvicorn src.main:app --host 127.0.0.1 --port 8080
+
+# Terminal 2 — React frontend (optional, the production UI)
+cd web && npm install && npm run dev
 ```
 
-- Web UI: http://127.0.0.1:8080/app
+- React UI: http://localhost:3000
+- Built-in UI: http://127.0.0.1:8080/app
 - Interactive API Docs: http://127.0.0.1:8080/docs
 - Health check: http://127.0.0.1:8080/health
 
@@ -221,17 +226,31 @@ uv run --extra evaluation python src/evaluate.py --ragas
 
 ## Deployment
 
-The service ships as a single container. Any platform that runs Docker images works — Render, Railway, Fly.io, Google Cloud Run, or Hugging Face Spaces.
+The project is split into two deployables:
+
+- **`web/`** — Next.js + React frontend (static site, deploys to Vercel)
+- **backend** — FastAPI + RAG pipeline (Docker container, deploys to Render or any container host)
+
+### Backend (Render / container host)
 
 ```bash
 docker build -t campus-rag .
 docker run -p 8080:7860 --env-file .env campus-rag
 ```
 
-The container binds `${PORT}` when set (default `7860`, matching Hugging Face Spaces) and runs as a non-root user.
+The container binds `${PORT}` when set and runs as a non-root user. Set env vars `DATABASE_URL`, `GROQ_API_KEY`, `JWT_SECRET`, `ENVIRONMENT=production`, and `CORS_ORIGINS` including your frontend origin.
 
-Before going live:
-1. Provision Postgres with `pgvector` (managed providers like Neon, Supabase, or RDS all support it).
+### Frontend (Vercel)
+
+```bash
+cd web
+vercel        # or connect the repo in the Vercel dashboard
+```
+
+Set `NEXT_PUBLIC_API_URL` to the backend's public URL (e.g. `https://campus-rag.onrender.com`). See `web/.env.example`.
+
+### Before going live
+1. Provision Postgres with `pgvector` (Neon, Supabase, or RDS).
 2. Set all required env vars — `ENVIRONMENT=production` refuses to boot without `JWT_SECRET`.
 3. Run ingestion and user seeding against the production database:
    ```bash
@@ -239,4 +258,4 @@ Before going live:
    DATABASE_URL=<prod-url> uv run python -m src.seed_users init
    DATABASE_URL=<prod-url> uv run python -m src.seed_users create --username <name> --role <role>
    ```
-4. Point `CORS_ORIGINS` at your frontend origin and tighten `RATE_LIMIT_*` if needed.
+4. Add the Vercel domain to the backend's `CORS_ORIGINS`.
