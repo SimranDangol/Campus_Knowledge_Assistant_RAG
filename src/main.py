@@ -1,39 +1,75 @@
 """
-main.py - FastAPI Web API for the Campus Knowledge Assistant (Full Version).
+main.py - FastAPI Web API for the Campus Knowledge Assistant.
 
 Endpoints:
-  POST /token       → OAuth2 password login, returns JWT
-  GET  /            → Health check
-  POST /ask         → Protected: answer a question (role from JWT)
+  GET  /            → Service info
+  GET  /health      → Health check incl. database connectivity
+  GET  /app         → Interactive web UI
+  POST /token       → OAuth2 password login, returns JWT (rate limited)
+  POST /ask         → Protected: answer a question (rate limited)
+  POST /ask/graph   → Protected: answer via the LangGraph pipeline
+  GET  /me          → Current authenticated user profile
 
-The user's role is embedded in the JWT token (not passed in the request body),
-so the RBAC filter is cryptographically enforced — users cannot impersonate
-a higher role.
+The user's role is loaded from the app_users table on every request (the JWT
+only carries the username), so RBAC cannot be bypassed by forging token claims.
+Every response carries an X-Request-ID header for log correlation.
 
-Run with:  uv run uvicorn src.main:app --reload
-Docs at:   http://127.0.0.1:8000/docs
+Run with:  uv run uvicorn src.main:app --host 127.0.0.1 --port 8080
+Docs at:   http://127.0.0.1:8080/docs
 """
 
-from pathlib import Path
+import logging
 import os
+import time
+import uuid
+from pathlib import Path
+from typing import Optional
 
-from fastapi import Depends, FastAPI, HTTPException, status
+import psycopg
+from fastapi import Depends, FastAPI, HTTPException, Request, status
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import HTMLResponse
 from fastapi.security import OAuth2PasswordRequestForm
 from pydantic import BaseModel, Field, field_validator
+from slowapi import Limiter, _rate_limit_exceeded_handler
+from slowapi.errors import RateLimitExceeded
+from slowapi.util import get_remote_address
 
 from src.auth import (
     Token,
     User,
+    VALID_ROLES,
     authenticate_user,
     create_access_token,
+    create_user,
     get_current_user,
+    list_users,
+    update_user,
 )
 from src.chain import Citation, ask
 from src.graph import ask_graph
+from src.retrieval import PSYCOPG_CONN
+
+logging.basicConfig(
+    level=logging.INFO,
+    format="%(asctime)s %(levelname)s %(name)s %(message)s",
+)
+logger = logging.getLogger("campus_rag.api")
 
 FRONTEND_FILE = Path(__file__).resolve().parent.parent / "frontend" / "index.html"
+
+# ── Rate limiting ───────────────────────────────────────────────────────
+# Limits are read from the environment on every request (callables) so they
+# can be tuned per deployment without a rebuild.
+limiter = Limiter(key_func=get_remote_address, default_limits=[])
+
+
+def _login_limit() -> str:
+    return os.getenv("RATE_LIMIT_LOGIN", "5/minute")
+
+
+def _ask_limit() -> str:
+    return os.getenv("RATE_LIMIT_ASK", "30/minute")
 
 # ── App init ────────────────────────────────────────────────────────────
 app = FastAPI(
@@ -44,6 +80,8 @@ app = FastAPI(
     ),
     version="1.0.0",
 )
+app.state.limiter = limiter
+app.add_exception_handler(RateLimitExceeded, _rate_limit_exceeded_handler)
 
 # ── CORS Middleware ────────────────────────────────────────────────────
 app.add_middleware(
@@ -57,9 +95,38 @@ app.add_middleware(
         if origin.strip()
     ],
     allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
+    allow_methods=["GET", "POST"],
+    allow_headers=["Authorization", "Content-Type", "X-Request-ID"],
 )
+
+
+# ── Request context middleware ──────────────────────────────────────────
+@app.middleware("http")
+async def request_context_middleware(request: Request, call_next):
+    """Assign an X-Request-ID to every request and emit an access log line."""
+    request_id = request.headers.get("X-Request-ID") or uuid.uuid4().hex[:16]
+    start = time.perf_counter()
+    try:
+        response = await call_next(request)
+    except Exception:
+        logger.exception(
+            "request_id=%s %s %s failed",
+            request_id,
+            request.method,
+            request.url.path,
+        )
+        raise
+    elapsed_ms = (time.perf_counter() - start) * 1000
+    response.headers["X-Request-ID"] = request_id
+    logger.info(
+        "request_id=%s %s %s -> %s %.1fms",
+        request_id,
+        request.method,
+        request.url.path,
+        response.status_code,
+        elapsed_ms,
+    )
+    return response
 
 
 # ── Request / Response schemas ──────────────────────────────────────────
@@ -102,17 +169,67 @@ class AskResponse(BaseModel):
     )
 
 
+# ── Admin user-management schemas ───────────────────────────────────────
+class UserCreateRequest(BaseModel):
+    username: str = Field(min_length=3, max_length=64, pattern=r"^[a-zA-Z0-9_.-]+$")
+    password: str = Field(min_length=8, max_length=128)
+    role: str
+
+    @field_validator("role")
+    @classmethod
+    def valid_role(cls, value: str) -> str:
+        if value not in VALID_ROLES:
+            raise ValueError(f"role must be one of {VALID_ROLES}")
+        return value
+
+
+class UserUpdateRequest(BaseModel):
+    role: Optional[str] = None
+    disabled: Optional[bool] = None
+    password: Optional[str] = Field(default=None, min_length=8, max_length=128)
+
+    @field_validator("role")
+    @classmethod
+    def valid_role(cls, value):
+        if value is not None and value not in VALID_ROLES:
+            raise ValueError(f"role must be one of {VALID_ROLES}")
+        return value
+
+
+def require_admin(current_user: User = Depends(get_current_user)) -> User:
+    """Dependency: only admin-role users may manage accounts."""
+    if current_user.role != "admin":
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Admin role required",
+        )
+    return current_user
+
+
 # ── Routes ──────────────────────────────────────────────────────────────
 @app.get("/")
 def root():
-    """Health check confirming the server is up."""
+    """Service info."""
     return {
         "service": "Campus Knowledge Assistant",
         "version": "1.0.0",
         "auth": "JWT (POST /token)",
         "app": "/app",
         "docs": "/docs",
+        "health": "/health",
     }
+
+
+@app.get("/health")
+def health_check():
+    """Liveness/readiness probe: reports API and database connectivity."""
+    try:
+        with psycopg.connect(PSYCOPG_CONN, connect_timeout=2) as conn:
+            conn.execute("SELECT 1")
+        database = "ok"
+    except Exception:
+        database = "unavailable"
+    return {"status": "ok", "database": database, "version": "1.0.0"}
 
 
 @app.get("/app", response_class=HTMLResponse)
@@ -142,37 +259,39 @@ def _langfuse_config() -> dict | None:
 
 
 @app.post("/token", response_model=Token)
-async def login(form_data: OAuth2PasswordRequestForm = Depends()):
+@limiter.limit(_login_limit)
+async def login(request: Request, form_data: OAuth2PasswordRequestForm = Depends()):
     """
     OAuth2 password flow: exchange username + password for a JWT.
 
-    Demo users:
-      alice / studentpass   → student role
-      bob   / profpass      → professor role
-      carol / adminpass     → admin role
+    Users are managed in the app_users table — see `src.seed_users`.
     """
     user = authenticate_user(form_data.username, form_data.password)
     if not user:
+        logger.warning("login_failed username=%s", form_data.username)
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Incorrect username or password",
             headers={"WWW-Authenticate": "Bearer"},
         )
     access_token = create_access_token(
-        data={"sub": user.username, "role": user.role}
+        data={"sub": user.username}
     )
+    logger.info("login_success username=%s role=%s", user.username, user.role)
     return {"access_token": access_token, "token_type": "bearer"}
 
 
 @app.post("/ask", response_model=AskResponse)
+@limiter.limit(_ask_limit)
 async def ask_endpoint(
+    request: Request,
     q: QuestionRequest,
     current_user: User = Depends(get_current_user),
 ):
     """
     Ask a question to the Campus Knowledge Assistant.
 
-    The user's role is extracted from the JWT token:
+    The user's role is loaded from the app_users table (not the JWT):
       - student (level 1): public documents only
       - professor (level 2): + faculty-only documents
       - admin (level 3): all documents including disciplinary reports
@@ -205,12 +324,14 @@ async def ask_endpoint(
 
 
 @app.post("/ask/graph", response_model=AskResponse)
+@limiter.limit(_ask_limit)
 async def ask_graph_endpoint(
+    request: Request,
     q: QuestionRequest,
     current_user: User = Depends(get_current_user),
 ):
     """
-    Upgrade 11: Dedicated endpoint executing queries via the LangGraph state machine.
+    Execute queries via the LangGraph state machine (retrieve → grade → answer/refuse).
     """
     result, docs = ask_graph(
         q.question,
@@ -231,3 +352,54 @@ async def ask_graph_endpoint(
 async def read_users_me(current_user: User = Depends(get_current_user)):
     """Return the current authenticated user's profile."""
     return {"username": current_user.username, "role": current_user.role}
+
+
+# ── Admin user management ───────────────────────────────────────────────
+@app.get("/admin/users")
+async def admin_list_users(admin: User = Depends(require_admin)):
+    """List all registered users (admin only)."""
+    return {"users": list_users()}
+
+
+@app.post("/admin/users", status_code=201)
+async def admin_create_user(
+    body: UserCreateRequest,
+    admin: User = Depends(require_admin),
+):
+    """Create a new user account (admin only)."""
+    try:
+        create_user(body.username, body.password, body.role)
+    except ValueError as exc:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc))
+    logger.info("admin_created_user actor=%s username=%s role=%s",
+                admin.username, body.username, body.role)
+    return {"username": body.username, "role": body.role}
+
+
+@app.patch("/admin/users/{username}")
+async def admin_update_user(
+    username: str,
+    body: UserUpdateRequest,
+    admin: User = Depends(require_admin),
+):
+    """
+    Update a user's role, disabled flag, or password (admin only).
+    An admin cannot disable their own account.
+    """
+    if username == admin.username and body.disabled is True:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="You cannot disable your own account",
+        )
+    updates = body.model_dump(exclude_unset=True)
+    if not updates:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="No fields to update",
+        )
+    if not update_user(username, **updates):
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND,
+                            detail="User not found")
+    logger.info("admin_updated_user actor=%s target=%s fields=%s",
+                admin.username, username, sorted(updates))
+    return {"username": username, "updated": sorted(updates)}
