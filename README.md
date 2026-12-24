@@ -189,7 +189,7 @@ uv run uvicorn src.main:app --host 127.0.0.1 --port 8080
 ## Testing & Evaluation
 
 ### Automated Tests
-Deterministic suite covering RBAC filters, versioning, API auth, rate limiting, and graph routing (no external LLM or database required):
+38 deterministic tests covering RBAC filters, versioning, API auth, rate limiting, admin endpoints, and graph routing (no external LLM or database required):
 ```bash
 uv run pytest -v
 ```
