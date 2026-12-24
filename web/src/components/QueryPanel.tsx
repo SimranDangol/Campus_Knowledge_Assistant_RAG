@@ -94,11 +94,11 @@ export default function QueryPanel({ token, onResult, onSessionExpired }: Props)
         <span
           style={{
             fontSize: "0.75rem",
-            background: "rgba(59,130,246,0.15)",
-            color: "#93c5fd",
+            background: "rgba(37,99,235,0.08)",
+            color: "var(--primary)",
             padding: "2px 8px",
             borderRadius: "4px",
-            border: "1px solid rgba(59,130,246,0.3)",
+            border: "1px solid rgba(37,99,235,0.25)",
           }}
         >
           Retrieve ➔ Grade/Route ➔ Answer
@@ -120,7 +120,7 @@ export default function QueryPanel({ token, onResult, onSessionExpired }: Props)
       </div>
 
       {error && (
-        <div style={{ fontSize: "0.85rem", color: "#fda4af" }}>{error}</div>
+        <div style={{ fontSize: "0.85rem", color: "var(--accent-rose)" }}>{error}</div>
       )}
     </div>
   );

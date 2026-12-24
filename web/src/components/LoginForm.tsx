@@ -80,7 +80,7 @@ export default function LoginForm({ onLogin }: Props) {
         </button>
       </div>
       {error && (
-        <div style={{ marginTop: "0.75rem", fontSize: "0.85rem", color: "#fda4af" }}>
+        <div style={{ marginTop: "0.75rem", fontSize: "0.85rem", color: "var(--accent-rose)" }}>
           {error}
         </div>
       )}
@@ -120,7 +120,7 @@ export default function LoginForm({ onLogin }: Props) {
               color: "inherit",
               fontSize: "0.8rem",
             }}
-            onMouseEnter={(e) => (e.currentTarget.style.background = "rgba(255,255,255,0.05)")}
+            onMouseEnter={(e) => (e.currentTarget.style.background = "rgba(15,23,42,0.05)")}
             onMouseLeave={(e) => (e.currentTarget.style.background = "none")}
           >
             <span style={{ fontFamily: "monospace" }}>{u}</span>

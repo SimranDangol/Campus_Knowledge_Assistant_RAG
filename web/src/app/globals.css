@@ -1,20 +1,21 @@
 @import "tailwindcss";
 
 :root {
-  --bg: #0b0f19;
-  --card-bg: #111827;
-  --card-border: #1f2937;
-  --card-hover: #1e293b;
-  --primary: #3b82f6;
-  --primary-hover: #2563eb;
-  --text: #f3f4f6;
-  --text-muted: #9ca3af;
-  --accent-green: #10b981;
-  --accent-amber: #f59e0b;
-  --accent-purple: #8b5cf6;
-  --accent-rose: #f43f5e;
-  --chip-bg: #1f293d;
-  --chip-border: #334155;
+  --bg: #f8fafc;
+  --card-bg: #ffffff;
+  --card-border: #e2e8f0;
+  --card-hover: #f1f5f9;
+  --primary: #2563eb;
+  --primary-hover: #1d4ed8;
+  --text: #0f172a;
+  --text-muted: #64748b;
+  --accent-green: #059669;
+  --accent-amber: #d97706;
+  --accent-purple: #7c3aed;
+  --accent-rose: #e11d48;
+  --chip-bg: #f1f5f9;
+  --chip-border: #e2e8f0;
+  --input-bg: #ffffff;
 }
 
 * {
@@ -27,8 +28,8 @@
 body {
   background-color: var(--bg);
   background-image:
-    radial-gradient(ellipse 80% 50% at 50% -20%, rgba(59, 130, 246, 0.08), transparent),
-    radial-gradient(ellipse 60% 40% at 80% 110%, rgba(139, 92, 246, 0.06), transparent);
+    radial-gradient(ellipse 80% 50% at 50% -20%, rgba(37, 99, 235, 0.06), transparent),
+    radial-gradient(ellipse 60% 40% at 80% 110%, rgba(124, 58, 237, 0.05), transparent);
   color: var(--text);
   min-height: 100vh;
   display: flex;
@@ -53,9 +54,8 @@ header {
 header h1 {
   font-size: 2rem;
   font-weight: 700;
-  background: linear-gradient(135deg, #60a5fa, #a78bfa);
-  -webkit-background-clip: text;
-  -webkit-text-fill-color: transparent;
+  color: var(--text);
+  letter-spacing: -0.02em;
   margin-bottom: 0.5rem;
 }
 
@@ -69,7 +69,7 @@ header p {
   border: 1px solid var(--card-border);
   border-radius: 14px;
   padding: 1.5rem;
-  box-shadow: 0 4px 24px rgba(0, 0, 0, 0.35);
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.06), 0 4px 16px rgba(15, 23, 42, 0.04);
 }
 
 .card-title {
@@ -86,19 +86,24 @@ header p {
 
 input[type="text"], input[type="password"] {
   flex: 1;
-  background: #0d1420;
+  min-width: 0;
+  background: var(--input-bg);
   border: 1px solid var(--card-border);
   border-radius: 8px;
   padding: 0.8rem 1rem;
-  color: #fff;
+  color: var(--text);
   font-size: 0.9rem;
   outline: none;
   transition: border-color 0.2s, box-shadow 0.2s;
 }
 
+input[type="text"]::placeholder, input[type="password"]::placeholder {
+  color: #94a3b8;
+}
+
 input[type="text"]:focus, input[type="password"]:focus {
   border-color: var(--primary);
-  box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.15);
+  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.12);
 }
 
 .query-box {
@@ -121,7 +126,7 @@ input[type="text"]:focus, input[type="password"]:focus {
 .chip {
   background: var(--chip-bg);
   border: 1px solid var(--chip-border);
-  color: #cbd5e1;
+  color: #475569;
   padding: 0.4rem 0.8rem;
   border-radius: 6px;
   font-size: 0.8rem;
@@ -130,8 +135,8 @@ input[type="text"]:focus, input[type="password"]:focus {
 }
 
 .chip:hover {
-  background: #27354f;
-  color: #fff;
+  background: #e2e8f0;
+  color: var(--text);
   border-color: var(--primary);
 }
 
@@ -141,7 +146,7 @@ input[type="text"]:focus, input[type="password"]:focus {
 }
 
 button.ask-btn {
-  background: linear-gradient(135deg, #3b82f6, #2563eb);
+  background: var(--primary);
   color: #fff;
   border: none;
   border-radius: 8px;
@@ -150,14 +155,16 @@ button.ask-btn {
   font-size: 0.9rem;
   letter-spacing: 0.01em;
   cursor: pointer;
-  transition: filter 0.2s, transform 0.1s;
+  transition: background 0.2s, transform 0.1s;
   display: flex;
   align-items: center;
+  justify-content: center;
   gap: 0.5rem;
+  white-space: nowrap;
 }
 
 button.ask-btn:hover {
-  filter: brightness(1.1);
+  background: var(--primary-hover);
 }
 
 button.ask-btn:active {
@@ -165,10 +172,9 @@ button.ask-btn:active {
 }
 
 button.ask-btn:disabled {
-  background: #374151;
+  background: #cbd5e1;
   cursor: not-allowed;
   transform: none;
-  filter: none;
 }
 
 .result-box {
@@ -196,13 +202,13 @@ button.ask-btn:disabled {
   font-weight: 600;
 }
 
-.status-found { background: rgba(16, 185, 129, 0.2); color: #6ee7b7; }
-.status-refused { background: rgba(245, 158, 11, 0.2); color: #fde68a; }
+.status-found { background: #d1fae5; color: #065f46; }
+.status-refused { background: #fef3c7; color: #92400e; }
 
 .answer-text {
   font-size: 1rem;
   line-height: 1.6;
-  color: #f1f5f9;
+  color: #1e293b;
   white-space: pre-line;
   margin-bottom: 1.25rem;
 }
@@ -222,19 +228,19 @@ button.ask-btn:disabled {
 }
 
 .citation-tag {
-  background: #1e293b;
-  border: 1px solid #334155;
+  background: #eff6ff;
+  border: 1px solid #bfdbfe;
   padding: 0.35rem 0.75rem;
   border-radius: 6px;
   font-size: 0.8rem;
   display: flex;
   align-items: center;
   gap: 0.4rem;
-  color: #93c5fd;
+  color: #1d4ed8;
 }
 
 .citation-tag span {
-  color: #e2e8f0;
+  color: #1e3a8a;
   font-weight: 500;
 }
 
@@ -250,17 +256,23 @@ button.ask-btn:disabled {
   gap: 0.5rem;
 }
 
+.admin-table-wrap {
+  overflow-x: auto;
+}
+
 .admin-table {
   width: 100%;
   border-collapse: collapse;
   font-size: 0.85rem;
   margin-bottom: 1rem;
+  min-width: 520px;
 }
 
 .admin-table th, .admin-table td {
   text-align: left;
   padding: 0.5rem 0.6rem;
   border-bottom: 1px solid var(--card-border);
+  white-space: nowrap;
 }
 
 .admin-table th {
@@ -272,10 +284,10 @@ button.ask-btn:disabled {
 }
 
 .admin-table select {
-  background: #0f172a;
+  background: var(--input-bg);
   border: 1px solid var(--card-border);
   border-radius: 6px;
-  color: #fff;
+  color: var(--text);
   padding: 0.3rem 0.5rem;
   font-size: 0.8rem;
 }
@@ -283,7 +295,7 @@ button.ask-btn:disabled {
 .admin-table button {
   background: none;
   border: 1px solid var(--chip-border);
-  color: #93c5fd;
+  color: var(--primary);
   border-radius: 6px;
   padding: 0.25rem 0.6rem;
   font-size: 0.75rem;
@@ -292,21 +304,22 @@ button.ask-btn:disabled {
 }
 
 .admin-table button:hover { border-color: var(--primary); }
-.admin-table button.danger { color: #fda4af; }
+.admin-table button.danger { color: var(--accent-rose); }
 .admin-table button:disabled { opacity: 0.4; cursor: not-allowed; }
 
 .disabled-tag {
   font-size: 0.7rem;
-  color: #fda4af;
-  border: 1px solid rgba(244,63,94,0.4);
+  color: var(--accent-rose);
+  border: 1px solid rgba(225, 29, 72, 0.35);
+  background: #fff1f2;
   border-radius: 4px;
   padding: 0.1rem 0.4rem;
 }
 
 .spinner {
-  border: 2px solid rgba(255,255,255,0.3);
+  border: 2px solid rgba(255,255,255,0.4);
+  border-top-color: #fff;
   border-radius: 50%;
-  border-top: 2px solid #fff;
   width: 14px;
   height: 14px;
   animation: spin 0.8s linear infinite;
@@ -315,4 +328,40 @@ button.ask-btn:disabled {
 @keyframes spin {
   0% { transform: rotate(0deg); }
   100% { transform: rotate(360deg); }
+}
+
+/* ── Responsive ─────────────────────────────────────────────── */
+@media (max-width: 640px) {
+  body {
+    padding: 1.25rem 0.75rem;
+  }
+
+  header h1 {
+    font-size: 1.5rem;
+  }
+
+  .card {
+    padding: 1.1rem;
+    border-radius: 12px;
+  }
+
+  .input-group {
+    flex-direction: column;
+  }
+
+  button.ask-btn {
+    padding: 0.75rem 1.5rem;
+    width: 100%;
+  }
+
+  .result-header {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.5rem;
+  }
+
+  .admin-table {
+    font-size: 0.78rem;
+    min-width: 480px;
+  }
 }

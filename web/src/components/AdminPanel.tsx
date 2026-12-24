@@ -95,6 +95,7 @@ export default function AdminPanel({ token, username }: Props) {
         User Management
       </div>
 
+      <div className="admin-table-wrap">
       <table className="admin-table">
         <thead>
           <tr>
@@ -107,7 +108,7 @@ export default function AdminPanel({ token, username }: Props) {
         <tbody>
           {loadError && (
             <tr>
-              <td colSpan={4} style={{ color: "#fda4af" }}>
+              <td colSpan={4} style={{ color: "var(--accent-rose)" }}>
                 {loadError}
               </td>
             </tr>
@@ -137,7 +138,7 @@ export default function AdminPanel({ token, username }: Props) {
                     {u.disabled ? (
                       <span className="disabled-tag">disabled</span>
                     ) : (
-                      <span style={{ color: "#6ee7b7" }}>active</span>
+                      <span style={{ color: "var(--accent-green)" }}>active</span>
                     )}
                   </td>
                   <td>
@@ -164,6 +165,7 @@ export default function AdminPanel({ token, username }: Props) {
             })}
         </tbody>
       </table>
+      </div>
 
       <div style={{ borderTop: "1px solid var(--card-border)", paddingTop: "1rem" }}>
         <div style={{ fontSize: "0.8rem", color: "var(--text-muted)", marginBottom: "0.6rem" }}>
@@ -186,10 +188,10 @@ export default function AdminPanel({ token, username }: Props) {
             value={newRole}
             onChange={(e) => setNewRole(e.target.value)}
             style={{
-              background: "#0f172a",
+              background: "var(--input-bg)",
               border: "1px solid var(--card-border)",
               borderRadius: "8px",
-              color: "#fff",
+              color: "var(--text)",
               padding: "0 0.75rem",
               fontSize: "0.9rem",
             }}
@@ -211,7 +213,7 @@ export default function AdminPanel({ token, username }: Props) {
           <div
             style={{
               fontSize: "0.8rem",
-              color: msgError ? "#fda4af" : "#6ee7b7",
+              color: msgError ? "var(--accent-rose)" : "var(--accent-green)",
             }}
           >
             {msg}

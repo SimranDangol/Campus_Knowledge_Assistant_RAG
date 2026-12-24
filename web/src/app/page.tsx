@@ -78,7 +78,7 @@ export default function Home() {
                 e.preventDefault();
                 logout();
               }}
-              style={{ color: "#93c5fd", fontSize: "0.85rem" }}
+              style={{ color: "var(--primary)", fontSize: "0.85rem" }}
             >
               Sign out
             </a>
@@ -88,7 +88,7 @@ export default function Home() {
         <>
           <LoginForm onLogin={handleLogin} />
           {loginError && (
-            <div style={{ fontSize: "0.85rem", color: "#fda4af", textAlign: "center" }}>
+            <div style={{ fontSize: "0.85rem", color: "var(--accent-rose)", textAlign: "center" }}>
               {loginError}
             </div>
           )}
