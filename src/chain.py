@@ -87,7 +87,10 @@ def get_store() -> PGVector:
 @lru_cache(maxsize=1)
 def get_llm() -> ChatGroq:
     model_name = os.getenv("GROQ_MODEL", "qwen/qwen3.8-27b")
-    return ChatGroq(model=model_name, temperature=0)
+    # Cap output tokens: Groq's free tier enforces ~1000 output-tokens/min,
+    # and uncapped structured answers can exceed it in a single request.
+    max_tokens = int(os.getenv("GROQ_MAX_TOKENS", "768"))
+    return ChatGroq(model=model_name, temperature=0, max_tokens=max_tokens)
 
 
 @lru_cache(maxsize=1)

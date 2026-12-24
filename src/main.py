@@ -31,6 +31,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import HTMLResponse
 from fastapi.security import OAuth2PasswordRequestForm
 from pydantic import BaseModel, Field, field_validator
+from groq import RateLimitError as GroqRateLimitError
 from slowapi import Limiter, _rate_limit_exceeded_handler
 from slowapi.errors import RateLimitExceeded
 from slowapi.util import get_remote_address
@@ -298,20 +299,26 @@ async def ask_endpoint(
 
     Returns a structured answer with citations and retrieval metadata.
     """
-    if q.use_graph:
-        result, docs = ask_graph(
-            q.question,
-            current_user.role,
-            config=_langfuse_config(),
+    try:
+        if q.use_graph:
+            result, docs = ask_graph(
+                q.question,
+                current_user.role,
+                config=_langfuse_config(),
+            )
+            pipeline_name = "langgraph"
+        else:
+            result, docs = ask(
+                q.question,
+                current_user.role,
+                config=_langfuse_config(),
+            )
+            pipeline_name = "chain"
+    except GroqRateLimitError:
+        raise HTTPException(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            detail="LLM provider rate limit reached — retry in a few seconds",
         )
-        pipeline_name = "langgraph"
-    else:
-        result, docs = ask(
-            q.question,
-            current_user.role,
-            config=_langfuse_config(),
-        )
-        pipeline_name = "chain"
 
     return AskResponse(
         found=result.found,
@@ -333,11 +340,17 @@ async def ask_graph_endpoint(
     """
     Execute queries via the LangGraph state machine (retrieve → grade → answer/refuse).
     """
-    result, docs = ask_graph(
-        q.question,
-        current_user.role,
-        config=_langfuse_config(),
-    )
+    try:
+        result, docs = ask_graph(
+            q.question,
+            current_user.role,
+            config=_langfuse_config(),
+        )
+    except GroqRateLimitError:
+        raise HTTPException(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            detail="LLM provider rate limit reached — retry in a few seconds",
+        )
     return AskResponse(
         found=result.found,
         answer=result.answer,
