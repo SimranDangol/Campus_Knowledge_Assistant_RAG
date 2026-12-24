@@ -88,61 +88,20 @@
       gap: 0.5rem;
     }
 
-    /* Accounts Selector */
-    .accounts-grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
-      gap: 1rem;
-    }
-
-    .account-card {
-      background: #151e2e;
+    input[type="text"], input[type="password"] {
+      flex: 1;
+      background: #0f172a;
       border: 1px solid var(--card-border);
       border-radius: 8px;
-      padding: 1rem;
-      cursor: pointer;
-      transition: all 0.2s ease;
-      position: relative;
+      padding: 0.85rem 1rem;
+      color: #fff;
+      font-size: 0.95rem;
+      outline: none;
+      transition: border 0.2s;
     }
 
-    .account-card:hover {
+    input[type="text"]:focus, input[type="password"]:focus {
       border-color: var(--primary);
-      transform: translateY(-2px);
-    }
-
-    .account-card.active {
-      border-color: var(--primary);
-      background: #1e293b;
-      box-shadow: 0 0 0 2px rgba(59, 130, 246, 0.3);
-    }
-
-    .account-header {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      margin-bottom: 0.5rem;
-    }
-
-    .account-name {
-      font-weight: 600;
-      font-size: 1.05rem;
-    }
-
-    .badge {
-      font-size: 0.75rem;
-      padding: 0.2rem 0.5rem;
-      border-radius: 9999px;
-      font-weight: 600;
-    }
-
-    .badge-student { background: rgba(59, 130, 246, 0.2); color: #93c5fd; }
-    .badge-professor { background: rgba(139, 92, 246, 0.2); color: #c4b5fd; }
-    .badge-admin { background: rgba(244, 63, 94, 0.2); color: #fda4af; }
-
-    .account-desc {
-      font-size: 0.8rem;
-      color: var(--text-muted);
-      line-height: 1.4;
     }
 
     /* Query Box */
@@ -183,22 +142,6 @@
     .input-group {
       display: flex;
       gap: 0.75rem;
-    }
-
-    input[type="text"] {
-      flex: 1;
-      background: #0f172a;
-      border: 1px solid var(--card-border);
-      border-radius: 8px;
-      padding: 0.85rem 1rem;
-      color: #fff;
-      font-size: 0.95rem;
-      outline: none;
-      transition: border 0.2s;
-    }
-
-    input[type="text"]:focus {
-      border-color: var(--primary);
     }
 
     button.ask-btn {
@@ -304,6 +247,59 @@
       justify-content: space-between;
     }
 
+    /* Admin panel */
+    .admin-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.85rem;
+      margin-bottom: 1rem;
+    }
+
+    .admin-table th, .admin-table td {
+      text-align: left;
+      padding: 0.5rem 0.6rem;
+      border-bottom: 1px solid var(--card-border);
+    }
+
+    .admin-table th {
+      color: var(--text-muted);
+      font-weight: 600;
+      font-size: 0.75rem;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+
+    .admin-table select {
+      background: #0f172a;
+      border: 1px solid var(--card-border);
+      border-radius: 6px;
+      color: #fff;
+      padding: 0.3rem 0.5rem;
+      font-size: 0.8rem;
+    }
+
+    .admin-table button {
+      background: none;
+      border: 1px solid var(--chip-border);
+      color: #93c5fd;
+      border-radius: 6px;
+      padding: 0.25rem 0.6rem;
+      font-size: 0.75rem;
+      cursor: pointer;
+      margin-right: 0.35rem;
+    }
+
+    .admin-table button:hover { border-color: var(--primary); }
+    .admin-table button.danger { color: #fda4af; }
+
+    .disabled-tag {
+      font-size: 0.7rem;
+      color: #fda4af;
+      border: 1px solid rgba(244,63,94,0.4);
+      border-radius: 4px;
+      padding: 0.1rem 0.4rem;
+    }
+
     .spinner {
       border: 2px solid rgba(255,255,255,0.3);
       border-radius: 50%;
@@ -327,41 +323,54 @@
       <p>Enterprise RAG with PostgreSQL Hybrid Search, Strict RBAC & Document Versioning</p>
     </header>
 
-    <!-- Role Switcher -->
+    <!-- Sign In -->
     <div class="card">
       <div class="card-title">
         <svg width="16" height="16" fill="currentColor" viewBox="0 0 24 24"><path d="M12 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z"/></svg>
-        Select Active User Role (JWT Authenticated)
+        Sign In (JWT Authenticated)
       </div>
-      <div class="accounts-grid">
-        <div class="account-card active" id="card-alice" onclick="selectUser('alice', 'studentpass', 'student')">
-          <div class="account-header">
-            <span class="account-name">Alice</span>
-            <span class="badge badge-student">Student (Lvl 1)</span>
-          </div>
-          <div class="account-desc">
-            Public university documents only: Handbooks, 2025 Attendance, Exam Rules, Fees.
-          </div>
-        </div>
+      <div class="input-group" style="margin-bottom: 0.75rem;">
+        <input type="text" id="usernameInput" placeholder="Username" autocomplete="username" />
+        <input type="password" id="passwordInput" placeholder="Password" autocomplete="current-password" onkeydown="if(event.key==='Enter') login()" />
+      </div>
+      <div style="display: flex; justify-content: space-between; align-items: center; gap: 1rem;">
+        <button class="ask-btn" id="loginBtn" onclick="login()" style="padding: 0 1.25rem;">
+          <span id="loginBtnText">Sign In</span>
+          <span id="loginSpinner" class="spinner" style="display:none"></span>
+        </button>
+        <div id="sessionInfo" style="font-size: 0.85rem; color: var(--text-muted);">Not signed in</div>
+      </div>
+      <div id="loginError" style="display:none; margin-top: 0.75rem; font-size: 0.85rem; color: #fda4af;"></div>
+    </div>
 
-        <div class="account-card" id="card-bob" onclick="selectUser('bob', 'profpass', 'professor')">
-          <div class="account-header">
-            <span class="account-name">Bob</span>
-            <span class="badge badge-professor">Professor (Lvl 2)</span>
-          </div>
-          <div class="account-desc">
-            Public documents + Confidential Faculty Grade Moderation Guidelines.
-          </div>
-        </div>
+    <!-- Admin: User Management (visible to admin role only) -->
+    <div class="card" id="adminCard" style="display:none;">
+      <div class="card-title">
+        <svg width="16" height="16" fill="currentColor" viewBox="0 0 24 24"><path d="M12 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z"/></svg>
+        User Management
+      </div>
 
-        <div class="account-card" id="card-carol" onclick="selectUser('carol', 'adminpass', 'admin')">
-          <div class="account-header">
-            <span class="account-name">Carol</span>
-            <span class="badge badge-admin">Admin (Lvl 3)</span>
-          </div>
-          <div class="account-desc">
-            Full clearance: All documents + Disciplinary Sanction Reports.
-          </div>
+      <table class="admin-table">
+        <thead>
+          <tr><th>Username</th><th>Role</th><th>Status</th><th>Actions</th></tr>
+        </thead>
+        <tbody id="usersTableBody"></tbody>
+      </table>
+
+      <div style="border-top: 1px solid var(--card-border); padding-top: 1rem;">
+        <div style="font-size: 0.8rem; color: var(--text-muted); margin-bottom: 0.6rem;">Create User</div>
+        <div class="input-group" style="margin-bottom: 0.6rem;">
+          <input type="text" id="newUsername" placeholder="Username" />
+          <input type="password" id="newPassword" placeholder="Password (min 8 chars)" />
+          <select id="newRole" style="background:#0f172a;border:1px solid var(--card-border);border-radius:8px;color:#fff;padding:0 0.75rem;font-size:0.9rem;">
+            <option value="student">student</option>
+            <option value="professor">professor</option>
+            <option value="admin">admin</option>
+          </select>
+        </div>
+        <div style="display:flex; justify-content:space-between; align-items:center;">
+          <div id="adminMsg" style="font-size:0.8rem; color:var(--text-muted);"></div>
+          <button class="ask-btn" onclick="createUser()" style="padding: 0 1.25rem;">Create User</button>
         </div>
       </div>
     </div>
@@ -390,7 +399,7 @@
 
       <div class="input-group">
         <input type="text" id="questionInput" placeholder="Ask a question about campus policies, fees, or rules..." onkeydown="if(event.key==='Enter') submitQuery()" />
-        <button class="ask-btn" id="askBtn" onclick="submitQuery()">
+        <button class="ask-btn" id="askBtn" onclick="submitQuery()" disabled>
           <span id="btnText">Ask Assistant</span>
           <span id="btnSpinner" class="spinner" style="display:none"></span>
         </button>
@@ -426,20 +435,203 @@
       : 'http://127.0.0.1:8080';
 
     let currentUser = {
-      username: 'alice',
-      password: 'studentpass',
-      role: 'student',
+      username: '',
+      role: null,
       token: null
     };
 
-    function selectUser(username, password, role) {
-      currentUser.username = username;
-      currentUser.password = password;
-      currentUser.role = role;
-      currentUser.token = null; // force re-login
+    function escapeHtml(text) {
+      const div = document.createElement('div');
+      div.textContent = text;
+      return div.innerHTML;
+    }
 
-      document.querySelectorAll('.account-card').forEach(el => el.classList.remove('active'));
-      document.getElementById('card-' + username).classList.add('active');
+    function showLoginError(message) {
+      const el = document.getElementById('loginError');
+      el.textContent = message;
+      el.style.display = message ? 'block' : 'none';
+    }
+
+    function updateSessionUI() {
+      const info = document.getElementById('sessionInfo');
+      if (currentUser.token) {
+        info.innerHTML = `Signed in as <strong>${escapeHtml(currentUser.username)}</strong>` +
+          ` (${escapeHtml(currentUser.role || 'user')}) · ` +
+          `<a href="#" onclick="logout(); return false;" style="color: #93c5fd;">Sign out</a>`;
+        document.getElementById('askBtn').disabled = false;
+      } else {
+        info.textContent = 'Not signed in';
+        document.getElementById('askBtn').disabled = true;
+      }
+    }
+
+    async function login() {
+      const username = document.getElementById('usernameInput').value.trim();
+      const password = document.getElementById('passwordInput').value;
+      if (!username || !password) {
+        showLoginError('Enter both username and password.');
+        return;
+      }
+
+      const btn = document.getElementById('loginBtn');
+      const btnText = document.getElementById('loginBtnText');
+      const btnSpinner = document.getElementById('loginSpinner');
+      btn.disabled = true;
+      btnText.textContent = 'Signing in...';
+      btnSpinner.style.display = 'inline-block';
+      showLoginError('');
+
+      try {
+        const body = new URLSearchParams({ username, password });
+        const res = await fetch(`${API_URL}/token`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+          body: body.toString()
+        });
+
+        if (res.status === 429) {
+          showLoginError('Too many attempts. Please wait a minute and try again.');
+          return;
+        }
+        if (!res.ok) {
+          showLoginError('Invalid username or password.');
+          return;
+        }
+
+        const data = await res.json();
+        currentUser.token = data.access_token;
+        currentUser.username = username;
+
+        const meRes = await fetch(`${API_URL}/me`, {
+          headers: { 'Authorization': `Bearer ${data.access_token}` }
+        });
+        if (meRes.ok) {
+          currentUser.role = (await meRes.json()).role;
+        }
+
+        document.getElementById('passwordInput').value = '';
+        if (currentUser.role === 'admin') {
+          document.getElementById('adminCard').style.display = 'block';
+          loadUsers();
+        } else {
+          document.getElementById('adminCard').style.display = 'none';
+        }
+        updateSessionUI();
+      } catch (err) {
+        showLoginError('Could not reach the server.');
+      } finally {
+        btn.disabled = false;
+        btnText.textContent = 'Sign In';
+        btnSpinner.style.display = 'none';
+      }
+    }
+
+    function logout() {
+      currentUser = { username: '', role: null, token: null };
+      document.getElementById('adminCard').style.display = 'none';
+      updateSessionUI();
+    }
+
+    // ── Admin user management ──────────────────────────────────────────
+    async function adminFetch(path, options = {}) {
+      const res = await fetch(`${API_URL}${path}`, {
+        ...options,
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${currentUser.token}`,
+          ...(options.headers || {})
+        }
+      });
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        throw new Error(err.detail || `Request failed (${res.status})`);
+      }
+      return res.json();
+    }
+
+    function adminMsg(text, isError = false) {
+      const el = document.getElementById('adminMsg');
+      el.textContent = text;
+      el.style.color = isError ? '#fda4af' : 'var(--accent-green, #6ee7b7)';
+    }
+
+    async function loadUsers() {
+      const tbody = document.getElementById('usersTableBody');
+      tbody.innerHTML = '<tr><td colspan="4" style="color:var(--text-muted)">Loading…</td></tr>';
+      try {
+        const data = await adminFetch('/admin/users');
+        tbody.innerHTML = '';
+        data.users.forEach(u => {
+          const tr = document.createElement('tr');
+          const isSelf = u.username === currentUser.username;
+          tr.innerHTML =
+            `<td><strong>${escapeHtml(u.username)}</strong>${isSelf ? ' (you)' : ''}</td>` +
+            `<td><select onchange="changeRole('${escapeHtml(u.username)}', this.value)">` +
+            ['student', 'professor', 'admin'].map(r =>
+              `<option value="${r}" ${u.role === r ? 'selected' : ''}>${r}</option>`).join('') +
+            `</select></td>` +
+            `<td>${u.disabled ? '<span class="disabled-tag">disabled</span>' : '<span style="color:#6ee7b7">active</span>'}</td>` +
+            `<td>` +
+            `<button onclick="resetPassword('${escapeHtml(u.username)}')">Reset PW</button>` +
+            (u.disabled
+              ? `<button onclick="setDisabled('${escapeHtml(u.username)}', false)">Enable</button>`
+              : `<button class="danger" onclick="setDisabled('${escapeHtml(u.username)}', true)" ${isSelf ? 'disabled title="Cannot disable yourself"' : ''}>Disable</button>`) +
+            `</td>`;
+          tbody.appendChild(tr);
+        });
+      } catch (e) {
+        tbody.innerHTML = `<tr><td colspan="4" style="color:#fda4af">${escapeHtml(e.message)}</td></tr>`;
+      }
+    }
+
+    async function createUser() {
+      const username = document.getElementById('newUsername').value.trim();
+      const password = document.getElementById('newPassword').value;
+      const role = document.getElementById('newRole').value;
+      if (!username || !password) { adminMsg('Username and password required.', true); return; }
+      try {
+        await adminFetch('/admin/users', {
+          method: 'POST',
+          body: JSON.stringify({ username, password, role })
+        });
+        document.getElementById('newUsername').value = '';
+        document.getElementById('newPassword').value = '';
+        adminMsg(`User '${username}' created.`);
+        loadUsers();
+      } catch (e) { adminMsg(e.message, true); }
+    }
+
+    async function changeRole(username, role) {
+      try {
+        await adminFetch(`/admin/users/${encodeURIComponent(username)}`, {
+          method: 'PATCH',
+          body: JSON.stringify({ role })
+        });
+        adminMsg(`Role for '${username}' set to ${role}.`);
+      } catch (e) { adminMsg(e.message, true); loadUsers(); }
+    }
+
+    async function setDisabled(username, disabled) {
+      try {
+        await adminFetch(`/admin/users/${encodeURIComponent(username)}`, {
+          method: 'PATCH',
+          body: JSON.stringify({ disabled })
+        });
+        adminMsg(`'${username}' ${disabled ? 'disabled' : 'enabled'}.`);
+        loadUsers();
+      } catch (e) { adminMsg(e.message, true); }
+    }
+
+    async function resetPassword(username) {
+      const pw = prompt(`New password for '${username}' (min 8 chars):`);
+      if (pw === null) return;
+      try {
+        await adminFetch(`/admin/users/${encodeURIComponent(username)}`, {
+          method: 'PATCH',
+          body: JSON.stringify({ password: pw })
+        });
+        adminMsg(`Password reset for '${username}'.`);
+      } catch (e) { adminMsg(e.message, true); }
     }
 
     function setQuery(q) {
@@ -448,30 +640,15 @@
       input.focus();
     }
 
-    async function ensureToken() {
-      if (currentUser.token) return currentUser.token;
-
-      const body = new URLSearchParams({
-        username: currentUser.username,
-        password: currentUser.password
-      });
-
-      const res = await fetch(`${API_URL}/token`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-        body: body.toString()
-      });
-
-      if (!res.ok) throw new Error('Authentication failed');
-      const data = await res.json();
-      currentUser.token = data.access_token;
-      return currentUser.token;
-    }
-
     async function submitQuery() {
       const input = document.getElementById('questionInput');
       const q = input.value.trim();
       if (!q) return;
+      if (!currentUser.token) {
+        alert('Please sign in first.');
+        document.getElementById('usernameInput').focus();
+        return;
+      }
 
       const btn = document.getElementById('askBtn');
       const btnText = document.getElementById('btnText');
@@ -486,13 +663,12 @@
       const startTime = performance.now();
 
       try {
-        const token = await ensureToken();
         const useGraph = document.getElementById('useGraphToggle')?.checked || false;
         const res = await fetch(`${API_URL}/ask`, {
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',
-            'Authorization': `Bearer ${token}`
+            'Authorization': `Bearer ${currentUser.token}`
           },
           body: JSON.stringify({
             question: q,
@@ -500,6 +676,15 @@
           })
         });
 
+        if (res.status === 401) {
+          logout();
+          alert('Session expired. Please sign in again.');
+          return;
+        }
+        if (res.status === 429) {
+          alert('Rate limit reached. Please wait a minute and try again.');
+          return;
+        }
         if (!res.ok) {
           throw new Error(`Server returned ${res.status}`);
         }
@@ -548,14 +733,13 @@
       } catch (err) {
         alert('Query failed: ' + err.message);
       } finally {
-        btn.disabled = false;
+        btn.disabled = !currentUser.token;
         btnText.textContent = 'Ask Assistant';
         btnSpinner.style.display = 'none';
       }
     }
 
-    // Initialize with Alice's token
-    ensureToken();
+    updateSessionUI();
   </script>
 </body>
 </html>
