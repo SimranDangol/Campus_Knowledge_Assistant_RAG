@@ -84,6 +84,52 @@ export default function LoginForm({ onLogin }: Props) {
           {error}
         </div>
       )}
+      <div
+        style={{
+          marginTop: "1.25rem",
+          paddingTop: "1rem",
+          borderTop: "1px solid var(--card-border)",
+          fontSize: "0.8rem",
+          color: "var(--text-muted)",
+        }}
+      >
+        <div style={{ marginBottom: "0.5rem", fontWeight: 600 }}>
+          Demo accounts — click to fill:
+        </div>
+        {[
+          ["admin", "mVjV-w1GQyA3CD3-", "admin — sees all documents"],
+          ["student", "AA2m5bCgm3MT5fxo", "student — public docs only"],
+        ].map(([u, p, label]) => (
+          <button
+            key={u}
+            type="button"
+            onClick={() => {
+              setUsername(u);
+              setPassword(p);
+              setError("");
+            }}
+            style={{
+              display: "block",
+              width: "100%",
+              textAlign: "left",
+              background: "none",
+              border: "none",
+              padding: "0.3rem 0.4rem",
+              cursor: "pointer",
+              borderRadius: "6px",
+              color: "inherit",
+              fontSize: "0.8rem",
+            }}
+            onMouseEnter={(e) => (e.currentTarget.style.background = "rgba(255,255,255,0.05)")}
+            onMouseLeave={(e) => (e.currentTarget.style.background = "none")}
+          >
+            <span style={{ fontFamily: "monospace" }}>{u}</span>
+            {" / "}
+            <span style={{ fontFamily: "monospace" }}>{p}</span>
+            <span style={{ opacity: 0.6 }}> — {label}</span>
+          </button>
+        ))}
+      </div>
     </div>
   );
 }
