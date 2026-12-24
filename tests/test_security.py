@@ -8,7 +8,7 @@ from src import ingest, retrieval
 from src.ingest import mark_current
 from src.retrieval import (
     PgFTSRetriever,
-    SentenceTransformerCrossEncoder,
+    FastEmbedCrossEncoder,
     build_filter,
     build_retriever,
 )
@@ -166,14 +166,15 @@ def test_reranker_receives_filtered_candidate_set(monkeypatch):
     assert observed["search_kwargs"]["filter"] == build_filter("student")
 
 
-def test_sentence_transformer_scores_are_plain_floats(monkeypatch):
+def test_cross_encoder_scores_are_plain_floats(monkeypatch):
     class FakeModel:
-        def predict(self, text_pairs):
-            assert text_pairs == [("query", "relevant"), ("query", "other")]
-            return [0.9, 0.1]
+        def rerank(self, query, docs):
+            assert query == "query"
+            assert docs == ["relevant", "other"]
+            return iter([0.9, 0.1])
 
     monkeypatch.setattr(retrieval, "_cross_encoder_model", lambda _: FakeModel())
-    scores = SentenceTransformerCrossEncoder("test-model").score(
+    scores = FastEmbedCrossEncoder("test-model").score(
         [("query", "relevant"), ("query", "other")]
     )
 

@@ -18,8 +18,8 @@ from dotenv import load_dotenv
 from pydantic import BaseModel, Field
 from langchain_core.prompts import ChatPromptTemplate
 from langchain_groq import ChatGroq
-from langchain_huggingface import HuggingFaceEmbeddings
 from langchain_postgres import PGVector
+from src.embeddings import FastEmbedEmbeddings
 from src.retrieval import build_retriever
 
 # Fix for Windows console output
@@ -70,8 +70,8 @@ prompt = ChatPromptTemplate.from_messages(
 )
 
 @lru_cache(maxsize=1)
-def get_embeddings() -> HuggingFaceEmbeddings:
-    return HuggingFaceEmbeddings(model_name="BAAI/bge-small-en-v1.5")
+def get_embeddings() -> FastEmbedEmbeddings:
+    return FastEmbedEmbeddings(model_name="BAAI/bge-small-en-v1.5")
 
 
 @lru_cache(maxsize=1)

@@ -28,7 +28,7 @@ from langchain_core.documents import Document
 from langchain_core.retrievers import BaseRetriever
 
 if TYPE_CHECKING:
-    from sentence_transformers import CrossEncoder
+    from fastembed.rerank.cross_encoder import TextCrossEncoder
 
 load_dotenv()
 
@@ -92,20 +92,32 @@ def _reranking_enabled() -> bool:
     return value == "true"
 
 
-@lru_cache(maxsize=1)
-def _cross_encoder_model(model_name: str) -> CrossEncoder:
-    from sentence_transformers import CrossEncoder
+@lru_cache(maxsize=2)
+def _cross_encoder_model(model_name: str) -> "TextCrossEncoder":
+    """Load the ONNX reranker via fastembed — no PyTorch required."""
+    from fastembed.rerank.cross_encoder import TextCrossEncoder
 
-    return CrossEncoder(model_name)
+    return TextCrossEncoder(model_name=model_name)
 
 
-class SentenceTransformerCrossEncoder(BaseCrossEncoder):
+class FastEmbedCrossEncoder(BaseCrossEncoder):
+    """BaseCrossEncoder adapter backed by fastembed's ONNX cross-encoder."""
+
     def __init__(self, model_name: str) -> None:
         self.model_name = model_name
 
     def score(self, text_pairs: list[tuple[str, str]]) -> list[float]:
-        scores = _cross_encoder_model(self.model_name).predict(text_pairs)
-        return [float(score) for score in scores]
+        model = _cross_encoder_model(self.model_name)
+        # Group pairs by query so each unique query reranks its docs in one pass.
+        groups: dict[str, list[int]] = {}
+        for i, (query, _doc) in enumerate(text_pairs):
+            groups.setdefault(query, []).append(i)
+        scores = [0.0] * len(text_pairs)
+        for query, indices in groups.items():
+            docs = [text_pairs[i][1] for i in indices]
+            for idx, score in zip(indices, model.rerank(query, docs)):
+                scores[idx] = float(score)
+        return scores
 
 
 def build_hybrid(role: str, store, k: int = 5):
@@ -131,7 +143,7 @@ def build_retriever(role: str, store, k: int = 5):
     candidates = build_hybrid(role, store, k=max(k * 4, 20))
     model_name = os.getenv("RERANKER_MODEL", "BAAI/bge-reranker-base")
     reranker = CrossEncoderReranker(
-        model=SentenceTransformerCrossEncoder(model_name),
+        model=FastEmbedCrossEncoder(model_name),
         top_n=k,
     )
     return ContextualCompressionRetriever(
