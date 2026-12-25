@@ -10,11 +10,14 @@ Ask questions about campus policies and get answers grounded in university docum
 - **API health:** [campus-rag.onrender.com/health](https://campus-rag.onrender.com/health)
 - **API docs:** [campus-rag.onrender.com/docs](https://campus-rag.onrender.com/docs)
 
-## Working Example
+## Working Examples
 
-The screenshot below shows a real student question, the generated answer, and its source citation.
+Both screenshots show real student answers with source citations: the standard chain on the left and LangGraph agent mode on the right.
 
-![Campus Knowledge Assistant answering an attendance question with a page citation](./web/public/campus-assistant-working.png)
+<p align="center">
+  <img src="./web/public/campus-assistant-working.png" width="300" alt="Standard chain answer with question and citation" />
+  <img src="./web/public/campus-assistant-agent-mode.png" width="300" alt="LangGraph agent-mode answer with citation and engine label" />
+</p>
 
 ## What It Does
 
