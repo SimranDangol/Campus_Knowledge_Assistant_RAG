@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useState } from "react";
-import { AskResponse, ApiError, Session, fetchMe } from "@/lib/api";
+import { AskResponse, Session, fetchMe } from "@/lib/api";
 import LoginForm from "@/components/LoginForm";
 import QueryPanel from "@/components/QueryPanel";
 import ResultCard from "@/components/ResultCard";
@@ -49,64 +49,84 @@ export default function Home() {
   const signedIn = !!session.token;
 
   return (
-    <div className="container">
-      <header>
-        <h1>Campus Knowledge Assistant</h1>
-        <p style={{ fontSize: "0.9rem", letterSpacing: "0.02em" }}>
-          Role-based access · Hybrid retrieval · Cited answers
-        </p>
+    <div className={`app-container ${signedIn ? "app-shell" : "auth-shell"}`}>
+      <header className="site-header">
+        <div className="brand">
+          <span className="brand-mark" aria-hidden="true">CK</span>
+          <span>
+            <span className="brand-name">Campus Knowledge</span>
+            <span className="brand-caption">Policy assistant</span>
+          </span>
+        </div>
+
+        {signedIn ? (
+          <div className="session-summary">
+            <div className="session-identity">
+              <span className="session-name">{session.username}</span>
+              <span className="session-role">{session.role} account</span>
+            </div>
+            <button className="sign-out" onClick={logout}>Sign out</button>
+          </div>
+        ) : (
+          <div className="header-note">Role-aware answers · Verified sources</div>
+        )}
       </header>
 
-      {signedIn ? (
-        <div className="card">
-          <div
-            style={{
-              display: "flex",
-              justifyContent: "space-between",
-              alignItems: "center",
-              fontSize: "0.9rem",
-            }}
-          >
-            <div style={{ color: "var(--text-muted)" }}>
-              Signed in as{" "}
-              <strong style={{ color: "var(--text)" }}>{session.username}</strong>{" "}
-              ({session.role})
-            </div>
-            <a
-              href="#"
-              onClick={(e) => {
-                e.preventDefault();
-                logout();
-              }}
-              style={{ color: "var(--primary)", fontSize: "0.85rem" }}
-            >
-              Sign out
-            </a>
+      {signedIn && session.token ? (
+        <main className="workspace">
+          <section className="workspace-heading">
+            <div className="section-eyebrow">Campus policy assistant</div>
+            <h1>What do you need to know?</h1>
+            <p>Ask about campus rules, fees, exams, and more. Answers include the source pages they came from.</p>
+          </section>
+          <div className="workspace-stack">
+            <QueryPanel
+              token={session.token}
+              onResult={handleResult}
+              onSessionExpired={handleSessionExpired}
+            />
+            <ResultCard result={result} elapsed={elapsed} />
+            {session.role === "admin" && (
+              <AdminPanel token={session.token} username={session.username} />
+            )}
           </div>
-        </div>
+        </main>
       ) : (
-        <>
-          <LoginForm onLogin={handleLogin} />
-          {loginError && (
-            <div style={{ fontSize: "0.85rem", color: "var(--accent-rose)", textAlign: "center" }}>
-              {loginError}
+        <main className="auth-layout">
+          <section className="auth-intro">
+            <div className="auth-kicker"><span className="status-dot" />Your campus knowledge desk</div>
+            <h1>Find the right campus policy, with confidence.</h1>
+            <p>Explore the rules and resources that guide campus life, with answers grounded in official documents.</p>
+            <div className="auth-features">
+              <div className="auth-feature">
+                <span className="feature-mark">01</span>
+                <div>
+                  <h2>Answers from campus documents</h2>
+                  <p>Search policies, handbooks, fees, and academic guidance in one place.</p>
+                </div>
+              </div>
+              <div className="auth-feature">
+                <span className="feature-mark">02</span>
+                <div>
+                  <h2>Access that matches your role</h2>
+                  <p>Document access is tailored to your student, professor, or admin account.</p>
+                </div>
+              </div>
+              <div className="auth-feature">
+                <span className="feature-mark">03</span>
+                <div>
+                  <h2>Sources you can follow up on</h2>
+                  <p>Answers include document names and page citations for context.</p>
+                </div>
+              </div>
             </div>
-          )}
-        </>
-      )}
+          </section>
 
-      {signedIn && session.token && (
-        <>
-          {session.role === "admin" && (
-            <AdminPanel token={session.token} username={session.username} />
-          )}
-          <QueryPanel
-            token={session.token}
-            onResult={handleResult}
-            onSessionExpired={handleSessionExpired}
-          />
-          <ResultCard result={result} elapsed={elapsed} />
-        </>
+          <section className="auth-panel" aria-label="Sign in">
+            <LoginForm onLogin={handleLogin} />
+            {loginError && <div className="notice-error" role="alert">{loginError}</div>}
+          </section>
+        </main>
       )}
     </div>
   );

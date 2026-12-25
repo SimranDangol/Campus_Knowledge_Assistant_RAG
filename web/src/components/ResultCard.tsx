@@ -13,9 +13,7 @@ export default function ResultCard({ result, elapsed }: Props) {
   return (
     <div className="card result-box">
       <div className="result-header">
-        <div style={{ fontWeight: 600, fontSize: "0.95rem" }}>
-          Assistant Response
-        </div>
+        <div className="result-title">Assistant response</div>
         <div
           className={`status-pill ${result.found ? "status-found" : "status-refused"}`}
         >

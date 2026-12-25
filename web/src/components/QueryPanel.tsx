@@ -49,78 +49,52 @@ export default function QueryPanel({ token, onResult, onSessionExpired }: Props)
 
   return (
     <div className="card query-box">
-      <div>
-        <div className="chips-label" style={{ marginBottom: "0.5rem" }}>
-          Sample Queries (Click to test RBAC &amp; Versioning):
+      <section>
+        <div className="suggestions-heading">
+          <div className="section-eyebrow">Suggested questions</div>
+          <p>Choose one to get started</p>
         </div>
         <div className="chips-container">
           {SAMPLE_QUERIES.map((q) => (
-            <div key={q} className="chip" onClick={() => setQuestion(q)}>
+            <button key={q} type="button" className="chip" onClick={() => setQuestion(q)}>
               {q}
-            </div>
+            </button>
           ))}
         </div>
-      </div>
+      </section>
 
-      <div
-        style={{
-          display: "flex",
-          alignItems: "center",
-          justifyContent: "space-between",
-          marginBottom: "0.5rem",
-          fontSize: "0.82rem",
-          color: "var(--text-muted)",
-        }}
-      >
-        <label
-          style={{
-            display: "flex",
-            alignItems: "center",
-            gap: "0.5rem",
-            cursor: "pointer",
-            userSelect: "none",
-          }}
-        >
+      <div className="query-options">
+        <label className="graph-toggle">
           <input
             type="checkbox"
             checked={useGraph}
             onChange={(e) => setUseGraph(e.target.checked)}
-            style={{ cursor: "pointer", accentColor: "var(--primary)" }}
           />
-          <span>
-            Enable <strong>LangGraph Agentic State Machine</strong>
+          <span className="graph-copy">
+            <strong>Use agentic mode</strong>
+            <small>Route and evaluate the question before answering</small>
           </span>
         </label>
-        <span
-          style={{
-            fontSize: "0.75rem",
-            background: "rgba(37,99,235,0.08)",
-            color: "var(--primary)",
-            padding: "2px 8px",
-            borderRadius: "4px",
-            border: "1px solid rgba(37,99,235,0.25)",
-          }}
-        >
-          Retrieve ➔ Grade/Route ➔ Answer
-        </span>
+        <span className="graph-badge">Optional · LangGraph</span>
       </div>
 
-      <div className="input-group">
+      <div className="query-form">
         <input
           type="text"
           placeholder="Ask a question about campus policies, fees, or rules..."
+          aria-label="Ask a question about campus policies, fees, or rules"
           value={question}
           onChange={(e) => setQuestion(e.target.value)}
           onKeyDown={(e) => e.key === "Enter" && submit()}
         />
-        <button className="ask-btn" onClick={submit} disabled={busy}>
+        <button className="ask-btn" onClick={submit} disabled={busy || !question.trim()}>
           <span>{busy ? "Searching..." : "Ask Assistant"}</span>
           {busy && <span className="spinner" />}
         </button>
       </div>
 
       {error && (
-        <div style={{ fontSize: "0.85rem", color: "var(--accent-rose)" }}>{error}</div>
+        <div className="notice-error" role="alert">{error}</div>
       )}
     </div>
   );

@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { AdminUser, ApiError, createUser, listUsers, updateUser } from "@/lib/api";
+import { AdminUser, createUser, listUsers, updateUser } from "@/lib/api";
 
 const ROLES = ["student", "professor", "admin"];
 
@@ -87,7 +87,7 @@ export default function AdminPanel({ token, username }: Props) {
   }
 
   return (
-    <div className="card">
+    <div className="card admin-panel">
       <div className="card-title">
         <svg width="16" height="16" fill="currentColor" viewBox="0 0 24 24">
           <path d="M12 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z" />
@@ -96,82 +96,80 @@ export default function AdminPanel({ token, username }: Props) {
       </div>
 
       <div className="admin-table-wrap">
-      <table className="admin-table">
-        <thead>
-          <tr>
-            <th>Username</th>
-            <th>Role</th>
-            <th>Status</th>
-            <th>Actions</th>
-          </tr>
-        </thead>
-        <tbody>
-          {loadError && (
+        <table className="admin-table">
+          <thead>
             <tr>
-              <td colSpan={4} style={{ color: "var(--accent-rose)" }}>
-                {loadError}
-              </td>
+              <th>Username</th>
+              <th>Role</th>
+              <th>Status</th>
+              <th>Actions</th>
             </tr>
-          )}
-          {!loadError &&
-            users.map((u) => {
-              const isSelf = u.username === username;
-              return (
-                <tr key={u.username}>
-                  <td>
-                    <strong>{u.username}</strong>
-                    {isSelf ? " (you)" : ""}
-                  </td>
-                  <td>
-                    <select
-                      value={u.role}
-                      onChange={(e) => handleRoleChange(u.username, e.target.value)}
-                    >
-                      {ROLES.map((r) => (
-                        <option key={r} value={r}>
-                          {r}
-                        </option>
-                      ))}
-                    </select>
-                  </td>
-                  <td>
-                    {u.disabled ? (
-                      <span className="disabled-tag">disabled</span>
-                    ) : (
-                      <span style={{ color: "var(--accent-green)" }}>active</span>
-                    )}
-                  </td>
-                  <td>
-                    <button onClick={() => handleResetPassword(u.username)}>
-                      Reset PW
-                    </button>
-                    {u.disabled ? (
-                      <button onClick={() => handleDisabled(u.username, false)}>
-                        Enable
-                      </button>
-                    ) : (
-                      <button
-                        className="danger"
-                        disabled={isSelf}
-                        title={isSelf ? "Cannot disable yourself" : undefined}
-                        onClick={() => handleDisabled(u.username, true)}
+          </thead>
+          <tbody>
+            {loadError && (
+              <tr>
+                <td colSpan={4} className="notice-error">
+                  {loadError}
+                </td>
+              </tr>
+            )}
+            {!loadError &&
+              users.map((u) => {
+                const isSelf = u.username === username;
+                return (
+                  <tr key={u.username}>
+                    <td>
+                      <strong>{u.username}</strong>
+                      {isSelf ? " (you)" : ""}
+                    </td>
+                    <td>
+                      <select
+                        value={u.role}
+                        onChange={(e) => handleRoleChange(u.username, e.target.value)}
                       >
-                        Disable
+                        {ROLES.map((r) => (
+                          <option key={r} value={r}>
+                            {r}
+                          </option>
+                        ))}
+                      </select>
+                    </td>
+                    <td>
+                      {u.disabled ? (
+                        <span className="disabled-tag">disabled</span>
+                      ) : (
+                        <span className="status-active">active</span>
+                      )}
+                    </td>
+                    <td>
+                      <button onClick={() => handleResetPassword(u.username)}>
+                        Reset PW
                       </button>
-                    )}
-                  </td>
-                </tr>
-              );
-            })}
-        </tbody>
-      </table>
+                      {u.disabled ? (
+                        <button onClick={() => handleDisabled(u.username, false)}>
+                          Enable
+                        </button>
+                      ) : (
+                        <button
+                          className="danger"
+                          disabled={isSelf}
+                          title={isSelf ? "Cannot disable yourself" : undefined}
+                          onClick={() => handleDisabled(u.username, true)}
+                        >
+                          Disable
+                        </button>
+                      )}
+                    </td>
+                  </tr>
+                );
+              })}
+          </tbody>
+        </table>
       </div>
 
-      <div style={{ borderTop: "1px solid var(--card-border)", paddingTop: "1rem" }}>
-        <div style={{ fontSize: "0.8rem", color: "var(--text-muted)", marginBottom: "0.6rem" }}>
-          Create User
-        </div>
-        <div className="input-group" style={{ marginBottom: "0.6rem" }}>
+      <div className="admin-create">
+        <div className="admin-create-title">Create user</div>
+        <div className="admin-create-fields">
           <input
             type="text"
             placeholder="Username"
@@ -187,14 +185,6 @@ export default function AdminPanel({ token, username }: Props) {
           <select
             value={newRole}
             onChange={(e) => setNewRole(e.target.value)}
-            style={{
-              background: "var(--input-bg)",
-              border: "1px solid var(--card-border)",
-              borderRadius: "8px",
-              color: "var(--text)",
-              padding: "0 0.75rem",
-              fontSize: "0.9rem",
-            }}
           >
             {ROLES.map((r) => (
               <option key={r} value={r}>
@@ -203,23 +193,12 @@ export default function AdminPanel({ token, username }: Props) {
             ))}
           </select>
         </div>
-        <div
-          style={{
-            display: "flex",
-            justifyContent: "space-between",
-            alignItems: "center",
-          }}
-        >
-          <div
-            style={{
-              fontSize: "0.8rem",
-              color: msgError ? "var(--accent-rose)" : "var(--accent-green)",
-            }}
-          >
+        <div className="admin-create-footer">
+          <div className={`admin-message${msgError ? " is-error" : ""}`} role="status">
             {msg}
           </div>
-          <button className="ask-btn" onClick={handleCreate} style={{ padding: "0 1.25rem" }}>
-            Create User
+          <button className="ask-btn" onClick={handleCreate}>
+            Create user
           </button>
         </div>
       </div>
