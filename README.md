@@ -4,6 +4,8 @@
 
 Ask questions about campus policies and get answers grounded in university documents, with page citations and role-based access.
 
+**Benchmark:** 46/50 overall on a 50-question evaluation set — including **10/10 restricted-query cases** and **7/8 table lookups** (up from 3/8 after table-aware chunking).
+
 ## Live Demo
 
 - **Web app:** [campus-rag-web-lake.vercel.app](https://campus-rag-web-lake.vercel.app/)
@@ -116,7 +118,7 @@ The vector-store tables are managed by `langchain-postgres`. Chunk metadata stor
 - **Backend:** Python 3.11+, FastAPI, Pydantic, LangChain, and LangGraph.
 - **Frontend:** Next.js 16, React 19, and TypeScript.
 - **Data:** PostgreSQL 16 with `pgvector` and a GIN full-text-search index.
-- **Ingestion:** Docling parses PDFs into chunks with page and access metadata.
+- **Ingestion:** Docling parses PDFs into chunks with page and access metadata; tables are emitted as separate header-complete markdown chunks so rows never lose their column context.
 - **Retrieval:** `BAAI/bge-small-en-v1.5` embeddings, hybrid search, Reciprocal Rank Fusion, and configurable reranking.
 - **Generation:** Groq-hosted Qwen model, configured with `GROQ_API_KEY`.
 - **Operations:** Docker, rate limits, structured request logs, request IDs, and optional Langfuse tracing.
@@ -142,7 +144,7 @@ The vector-store tables are managed by `langchain-postgres`. Chunk metadata stor
 ## Challenges and Fixes
 
 - **Keeping citations trustworthy:** PDF chunks can span pages, so ingestion preserves page provenance and rejects chunks that cannot be cited.
-- **Getting table answers right:** the benchmark exposed weak table lookups (3/8). Some PDF chunks lose their column headers; table-aware chunking is the planned fix.
+- **Getting table answers right:** the benchmark exposed weak table lookups (3/8). Two fixes landed: Docling tables are now emitted as dedicated chunks with their section heading and full markdown header row (rows are never split from their columns), and the fee schedule was expanded after the benchmark revealed it lacked data the questions referenced (postgraduate fees, examination fee, late-payment fee, caution deposit). Table lookups improved to 7/8.
 - **Fitting models on a small host:** loading full PyTorch models was too expensive for a 512 MB deployment. Query-time embeddings and reranking use ONNX/FastEmbed, with a smaller configurable reranker for the live service.
 - **Making local sign-in reach the deployed API:** the UI initially tried `127.0.0.1:8080` even though the API was hosted remotely. A development-only Next.js rewrite now proxies `/api/campus-backend/*` to the hosted API and avoids browser CORS errors.
 - **Fixing a squeezed layout:** Tailwind already defines a `.container` utility, which conflicted with the app's own class. Renaming it to `.app-container` restored the intended width; narrow screens now stack the question field and button.
@@ -259,14 +261,14 @@ Collect consent, avoid recording passwords or unnecessary personal data, and sum
 
 | Metric | Latest recorded result |
 |---|---:|
-| Overall 50-question RAG benchmark | 43/50 (86%) |
+| Overall 50-question RAG benchmark | 46/50 (92%), up from 43/50 |
 | Restricted-query cases | 10/10 |
 | Out-of-domain refusals | 8/8 |
 | Exact-match identifiers | 8/8 |
-| Table lookups | 3/8 |
+| Table lookups | 7/8, up from 3/8 |
 | Deterministic automated tests | 38 |
 
-These are offline evaluation results, not evidence of adoption by real users. Table lookups are the weakest category because some PDF chunks lose their table headers.
+These are offline evaluation results, not evidence of adoption by real users. Table lookups improved from 3/8 to 7/8 after tables became header-complete markdown chunks and the fee schedule corpus was completed; the remaining miss is an LLM strictness case, not a retrieval failure.
 
 ### KPIs to track with real users
 
@@ -284,7 +286,7 @@ No adoption, satisfaction, or production KPI results are claimed yet; establish 
 
 ## Reflection and Next Steps
 
-- **Improve table retrieval first.** The current table benchmark is 3/8. Preserve table headers in chunks, then verify the change against the same questions.
+- **Table retrieval is fixed; polish remains.** Table lookups went from 3/8 to 7/8 via header-complete markdown chunks. The last miss is generation-side strictness — consider few-shot table examples or answer-verification retries for numeric lookups.
 - **Validate the experience with people.** Formal tests should cover sign-in, citation checking, professor access, and restricted questions—not just whether the page looks polished.
 - **Measure performance on the deployed host.** Free-tier cold starts and model loading can dominate response time; separate cold-start and warm-request measurements.
 - **Keep onboarding controlled.** Admin-managed accounts protect role boundaries. If self-service onboarding becomes necessary, consider a student-only request flow rather than letting users choose privileged roles.

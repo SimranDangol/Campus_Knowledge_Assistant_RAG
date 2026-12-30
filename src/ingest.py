@@ -15,9 +15,14 @@ if hasattr(sys.stdout, "reconfigure"):
 
 load_dotenv()
 
+# Preload onnxruntime before docling imports its native dependencies; importing
+# it lazily inside the pipeline can crash on Windows with an access violation.
+import onnxruntime  # noqa: F401
+
 from docling.chunking import HybridChunker
-from langchain_docling import DoclingLoader
-from langchain_docling.loader import ExportType
+from docling.document_converter import DocumentConverter
+from docling_core.types.doc.labels import DocItemLabel
+from langchain_core.documents import Document
 from langchain_huggingface import HuggingFaceEmbeddings
 from langchain_postgres import PGVector
 
@@ -81,12 +86,63 @@ REGISTRY = {
 DOCS_DIR = os.path.join(os.path.dirname(os.path.dirname(__file__)), "docs")
 
 
+def _item_pages(items) -> list[int]:
+    """Collect one-based page numbers from Docling provenance entries."""
+    return [
+        prov.page_no
+        for item in items
+        for prov in getattr(item, "prov", None) or []
+        if isinstance(getattr(prov, "page_no", None), int)
+    ]
+
+
+def _is_table_item(item) -> bool:
+    label = getattr(item, "label", None)
+    return getattr(label, "value", label) == DocItemLabel.TABLE.value
+
+
+def _table_headings(dl_doc) -> dict:
+    """Map each table's self_ref to the nearest preceding section header text."""
+    from docling_core.types.doc import GroupItem, TableItem
+
+    headings = {}
+    last_header = None
+
+    def visit(group):
+        nonlocal last_header
+        for ref in getattr(group, "children", None) or []:
+            item = ref.resolve(doc=dl_doc)
+            if item is None:
+                continue
+            if isinstance(item, TableItem):
+                headings[item.self_ref] = last_header
+            elif isinstance(item, GroupItem):
+                visit(item)
+            else:
+                label = getattr(item, "label", None)
+                label_value = getattr(label, "value", label)
+                if label_value in (
+                    DocItemLabel.SECTION_HEADER.value,
+                    DocItemLabel.TITLE.value,
+                ):
+                    text = (getattr(item, "text", "") or "").strip()
+                    if text:
+                        last_header = text
+
+    visit(dl_doc.body)
+    return headings
+
+
 def load_and_chunk():
     """
-    Step 1: Parse each PDF into table-aware chunks with page provenance.
+    Step 1: Parse each PDF into chunks with page provenance.
+
+    Tables are emitted as dedicated markdown chunks so the header row is always
+    present and rows are never split across chunk boundaries.
     """
     chunks = []
     chunker = HybridChunker()
+    converter = DocumentConverter()
 
     for fname, meta in REGISTRY.items():
         filepath = os.path.join(DOCS_DIR, fname)
@@ -94,34 +150,56 @@ def load_and_chunk():
             raise FileNotFoundError(f"Required policy PDF is missing: {filepath}")
 
         print(f"  Loading {fname}...")
-        loader = DoclingLoader(
-            file_path=filepath,
-            export_type=ExportType.DOC_CHUNKS,
-            chunker=chunker,
-        )
-        doc_chunks = loader.load()
+        dl_doc = converter.convert(filepath).document
 
-        # Docling page numbers are one-based and stored with chunk provenance.
-        for c in doc_chunks:
-            doc_items = c.metadata.get("dl_meta", {}).get("doc_items", [])
-            pages = [
-                provenance["page_no"]
-                for item in doc_items
-                for provenance in item.get("prov", [])
-                if isinstance(provenance.get("page_no"), int)
-            ]
+        text_count = 0
+        for chunk in chunker.chunk(dl_doc):
+            items = list(getattr(chunk.meta, "doc_items", None) or [])
+            # Table content is re-emitted below as header-complete markdown, so
+            # skip chunker output built from table items.
+            if any(_is_table_item(item) for item in items):
+                continue
+            pages = _item_pages(items)
             if not pages:
                 raise ValueError(
                     f"Docling did not provide page provenance for a chunk in {fname}"
                 )
-            c.metadata = {
-                **meta,
-                "page": min(pages),
-                "source_file": fname,
-            }
-            chunks.append(c)
+            chunks.append(
+                Document(
+                    page_content=chunker.contextualize(chunk=chunk),
+                    metadata={**meta, "page": min(pages), "source_file": fname},
+                )
+            )
+            text_count += 1
 
-        print(f"    -> {len(doc_chunks)} table-aware chunks")
+        table_headings = _table_headings(dl_doc)
+        table_count = 0
+        for table in getattr(dl_doc, "tables", []):
+            markdown = table.export_to_markdown(doc=dl_doc).strip()
+            if not markdown:
+                continue
+            heading = table_headings.get(table.self_ref)
+            if heading:
+                markdown = f"{heading}\n\n{markdown}"
+            pages = _item_pages([table])
+            if not pages:
+                raise ValueError(
+                    f"Docling did not provide page provenance for a table in {fname}"
+                )
+            chunks.append(
+                Document(
+                    page_content=markdown,
+                    metadata={
+                        **meta,
+                        "page": min(pages),
+                        "source_file": fname,
+                        "is_table": True,
+                    },
+                )
+            )
+            table_count += 1
+
+        print(f"    -> {text_count} text chunks, {table_count} table chunks")
 
     return chunks
 

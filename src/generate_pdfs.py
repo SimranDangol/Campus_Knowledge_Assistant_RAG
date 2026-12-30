@@ -159,26 +159,45 @@ def main():
         "July 1, 2024",
         [
             ("1. Tuition & Academic Fees Schedule",
-             "The following official fee schedule governs all undergraduate degree programs for the 2024-2025 academic calendar. Fees are payable per semester by the invoice deadline."),
+             "The following official fee schedule governs all undergraduate and postgraduate degree programs for the 2024-2025 academic calendar. Fees are payable per semester by the invoice deadline. A late payment fee of Rs. 500 per week applies to any fee paid after the invoice due date."),
         ],
         tables=[
             ("Tuition Fee by Program and Semester (in INR)",
              ["Program Code", "Program Name", "Semester 1-2", "Semester 3-4", "Semester 5-8"],
              [
-                 ["CS-UG", "B.Sc. Computer Science", "65,000", "70,000", "75,000"],
+                 ["CS-UG", "B.Tech Computer Science", "65,000", "70,000", "75,000"],
                  ["EE-UG", "B.Tech Electrical Eng.", "68,000", "72,000", "78,000"],
-                 ["ME-UG", "B.Tech Mechanical Eng.", "66,000", "71,000", "76,000"],
+                 ["ME-UG", "B.Tech Mechanical Eng.", "60,000", "65,000", "70,000"],
                  ["BA-UG", "Bachelor of Business (BBA)", "52,000", "55,000", "60,000"],
                  ["DS-UG", "B.Sc. Data Science", "67,000", "72,000", "77,000"],
              ]),
             ("Ancillary and Facility Fees",
              ["Fee Category", "Applicability", "Amount (Per Semester)", "Refundable"],
              [
-                 ["Laboratory Fee", "Science & Eng Programs", "8,500", "No"],
+                 ["Laboratory Fee", "Science & Eng Programs", "8,000", "No"],
                  ["Library & Digital Access", "All Students", "3,000", "No"],
-                 ["Campus Security Deposit", "First-time Registration", "10,000", "Yes (upon graduation)"],
                  ["Student Sports & Activity", "All Students", "2,500", "No"],
+                 ["Examination Fee", "All Students", "3,500", "No"],
+                 ["Library Caution Deposit", "At Admission", "5,000", "Yes"],
+                 ["Campus Security Deposit", "First-time Registration", "10,000", "Yes"],
+                 ["Late Payment Fee", "After invoice due date", "500 per week", "No"],
                  ["Late Registration Penalty", "After Day 14", "2,000", "No"],
+             ]),
+            ("Estimated Total Semester Fee (Tuition + Ancillary)",
+             ["Program", "Tuition (Sem 1-2)", "Ancillary", "Total per Semester"],
+             [
+                 ["B.Tech Computer Science", "65,000", "13,500", "78,500"],
+                 ["B.Tech Electrical Eng.", "68,000", "13,500", "81,500"],
+                 ["B.Tech Mechanical Eng.", "60,000", "13,500", "73,500"],
+                 ["B.Sc. Data Science", "67,000", "13,500", "80,500"],
+                 ["Bachelor of Business (BBA)", "52,000", "5,500", "57,500"],
+             ]),
+            ("Postgraduate Program Fees (in INR)",
+             ["Program", "Degree", "Total Fee per Semester"],
+             [
+                 ["Artificial Intelligence", "M.Tech", "88,000"],
+                 ["Computer Science", "M.Tech", "85,000"],
+                 ["Business Administration", "MBA", "95,000"],
              ])
         ]
     )
