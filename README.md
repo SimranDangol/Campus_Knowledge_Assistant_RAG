@@ -270,6 +270,8 @@ Collect consent, avoid recording passwords or unnecessary personal data, and sum
 
 These are offline evaluation results, not evidence of adoption by real users. Table lookups improved from 3/8 to 7/8 after tables became header-complete markdown chunks and the fee schedule corpus was completed; the remaining miss is an LLM strictness case, not a retrieval failure.
 
+A verification run with a stronger generator (`openai/gpt-oss-120b`, substituted only because the default model's daily quota was exhausted) scores **8/8 on table lookups**, confirming the residual miss is generation-side rather than retrieval. That model is also chattier on refusals (8/10 restricted vs 10/10 with the default), so headline numbers reflect the configured default model.
+
 ### KPIs to track with real users
 
 | KPI | How to measure it |
