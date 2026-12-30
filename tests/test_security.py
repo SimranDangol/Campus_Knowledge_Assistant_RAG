@@ -1,6 +1,7 @@
 """Unit tests for policy ingestion and retrieval filters; no database or LLM needed."""
 
 import pytest
+from types import SimpleNamespace
 from langchain_core.documents import Document
 from langchain_core.retrievers import BaseRetriever
 
@@ -96,21 +97,31 @@ def test_newest_document_version_is_current():
 def test_docling_page_provenance_is_preserved(monkeypatch, tmp_path):
     pdf_path = tmp_path / "policy.pdf"
     pdf_path.touch()
-    source = Document(
-        page_content="Policy threshold: 70%",
-        metadata={
-            "dl_meta": {
-                "doc_items": [{"prov": [{"page_no": 3}, {"page_no": 3}]}]
-            }
-        },
-    )
 
-    class FakeLoader:
-        def __init__(self, **kwargs):
-            assert kwargs["file_path"] == str(pdf_path)
+    class FakeProvenance:
+        page_no = 3
 
-        def load(self):
-            return [source]
+    class FakeDocItem:
+        prov = [FakeProvenance()]
+
+    class FakeChunk:
+        meta = SimpleNamespace(doc_items=[FakeDocItem()])
+
+    class FakeChunker:
+        def chunk(self, dl_doc):
+            return [FakeChunk()]
+
+        def contextualize(self, chunk):
+            return "Policy threshold: 70%"
+
+    class FakeConverter:
+        def convert(self, filepath):
+            return SimpleNamespace(
+                document=SimpleNamespace(
+                    body=SimpleNamespace(children=[]),
+                    tables=[],
+                )
+            )
 
     monkeypatch.setattr(ingest, "DOCS_DIR", str(tmp_path))
     monkeypatch.setattr(
@@ -125,7 +136,8 @@ def test_docling_page_provenance_is_preserved(monkeypatch, tmp_path):
             }
         },
     )
-    monkeypatch.setattr(ingest, "DoclingLoader", FakeLoader)
+    monkeypatch.setattr(ingest, "DocumentConverter", FakeConverter)
+    monkeypatch.setattr(ingest, "HybridChunker", FakeChunker)
 
     chunks = ingest.load_and_chunk()
 

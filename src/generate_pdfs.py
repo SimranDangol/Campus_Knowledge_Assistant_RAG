@@ -159,7 +159,7 @@ def main():
         "July 1, 2024",
         [
             ("1. Tuition & Academic Fees Schedule",
-             "The following official fee schedule governs all undergraduate and postgraduate degree programs for the 2024-2025 academic calendar. Fees are payable per semester by the invoice deadline. A late payment fee of Rs. 500 per week applies to any fee paid after the invoice due date."),
+             "The following official fee schedule governs all undergraduate and postgraduate degree programs for the 2024-2025 academic calendar. Fees are payable per semester by the invoice deadline. A late payment fee of Rs. 500 per week applies to any fee paid after the invoice due date. The Estimated Total Semester Fee covers tuition plus core ancillary charges (laboratory, library & digital access, and student sports); examination fees, deposits, and penalties are billed separately."),
         ],
         tables=[
             ("Tuition Fee by Program and Semester (in INR)",
@@ -183,7 +183,7 @@ def main():
                  ["Late Payment Fee", "After invoice due date", "500 per week", "No"],
                  ["Late Registration Penalty", "After Day 14", "2,000", "No"],
              ]),
-            ("Estimated Total Semester Fee (Tuition + Ancillary)",
+            ("Estimated Total Semester Fee (Tuition + Core Ancillary)",
              ["Program", "Tuition (Sem 1-2)", "Ancillary", "Total per Semester"],
              [
                  ["B.Tech Computer Science", "65,000", "13,500", "78,500"],

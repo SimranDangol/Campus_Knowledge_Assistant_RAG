@@ -4,7 +4,7 @@
 
 Ask questions about campus policies and get answers grounded in university documents, with page citations and role-based access.
 
-**Benchmark:** 46/50 overall on a 50-question evaluation set — including **10/10 restricted-query cases** and **7/8 table lookups** (up from 3/8 after table-aware chunking).
+**Benchmark:** 46/50 on a 50-question evaluation set, including **10/10 restricted-query cases**; table lookups improved from 3/8 to 7/8 after table-aware chunking and fixing gaps in the test documents.
 
 ## Live Demo
 
